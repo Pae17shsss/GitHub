@@ -55,6 +55,11 @@ jobs:
         run: |
           VERSION="1.0.${GITHUB_RUN_NUMBER}"
           cp xiaobu-widget/app/build/outputs/apk/release/app-release.apk "Xiaobu-Widget-${VERSION}.apk"
+          # File untuk versi iPhone (Scriptable): script, data kosakata, dan gambar Hacimi.
+          mkdir -p ios-files
+          cp xiaobu-widget/ios/Xiaobu-Widget.js xiaobu-widget/ios/Pasang-Xiaobu.js ios-files/
+          cp xiaobu-widget/app/src/main/assets/xiaobu.json ios-files/
+          cp xiaobu-widget/app/src/main/res/drawable-nodpi/hacimi_*.png ios-files/
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "file=Xiaobu-Widget-${VERSION}.apk" >> "$GITHUB_OUTPUT"
 
@@ -67,7 +72,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "widget-v${{ steps.apk.outputs.version }}" "${{ steps.apk.outputs.file }}" \
+          gh release create "widget-v${{ steps.apk.outputs.version }}" "${{ steps.apk.outputs.file }}" ios-files/* \
             --target "${GITHUB_SHA}" \
             --title "Xiaobu Widget ${{ steps.apk.outputs.version }}" \
-            --notes "Unduh file .apk di bawah ini dari HP Android, lalu buka untuk memasang. Versi baru bisa langsung dipasang di atas versi lama."
+            --notes "Android: unduh file .apk dari HP, lalu buka untuk memasang (versi baru bisa dipasang di atas versi lama). iPhone: pasang app Scriptable, lalu ikuti petunjuk di xiaobu-widget/README.md. File .js, .json, dan .png di sini dipakai otomatis oleh widget iPhone."

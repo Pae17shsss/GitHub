@@ -15,6 +15,24 @@ ditemani maskot **Hacimi**.
 2. Buka file-nya. Kalau diminta, izinkan browser memasang aplikasi dari sumber ini.
 3. Buka app **Xiaobu Widget**, atur tampilan, lalu ketuk **Tambahkan widget ke layar utama**.
 
+## Memasang di iPhone (iOS 16 ke atas, iPhone 12 dan yang lebih baru)
+
+Versi iPhone memakai app gratis **Scriptable** (App Store), karena iPhone tidak bisa memasang aplikasi dari luar App Store.
+
+1. Pasang **Scriptable** dari App Store.
+2. Buka Scriptable → ketuk **＋** → tempel kode dari [`ios/Pasang-Xiaobu.js`](ios/Pasang-Xiaobu.js) → tekan **▶︎**.
+3. Buka script **Xiaobu Widget** yang baru muncul → tekan **▶︎** sekali (mengunduh kosakata & Hacimi, lalu muncul menu pengaturan).
+4. Layar utama → tekan lama → **＋** → **Scriptable** → pilih ukuran → **Tambah Widget**.
+5. Tekan lama widget → **Edit Widget** → **Script**: *Xiaobu Widget*.
+6. Opsional, latar transparan: di menu script pilih **Atur latar transparan**, lalu isi **Parameter** widget dengan posisinya
+   (kecil: `kiri atas`, `kanan tengah`, …; sedang: `atas`/`tengah`/`bawah`; besar: `atas`/`bawah`).
+
+Juga bisa dipasang di **layar kunci** (kotak, bulat, atau satu baris).
+
+Perbedaan dengan versi Android: widget iPhone tidak bisa punya tombol, jadi kata berganti otomatis
+dan mengetuk widget membuka kartu detail (suara, "Sudah hafal", "Kata lain") di app Scriptable.
+Latar transparan di iPhone memakai potongan screenshot wallpaper (cara standar di iOS).
+
 ## Fitur widget
 
 - Ukuran bebas: kecil 1 baris, sedang 4×2, besar 4×3/4×4 (tata letak menyesuaikan).
