@@ -19,13 +19,7 @@ ditemani maskot **Hacimi**.
 
 Versi iPhone memakai app gratis **Scriptable** (App Store), karena iPhone tidak bisa memasang aplikasi dari luar App Store.
 
-1. Pasang **Scriptable** dari App Store.
-2. Buka Scriptable → ketuk **＋** → tempel kode dari [`ios/Pasang-Xiaobu.js`](ios/Pasang-Xiaobu.js) → tekan **▶︎**.
-3. Buka script **Xiaobu Widget** yang baru muncul → tekan **▶︎** sekali (mengunduh kosakata & Hacimi, lalu muncul menu pengaturan).
-4. Layar utama → tekan lama → **＋** → **Scriptable** → pilih ukuran → **Tambah Widget**.
-5. Tekan lama widget → **Edit Widget** → **Script**: *Xiaobu Widget*.
-6. Opsional, latar transparan: di menu script pilih **Atur latar transparan**, lalu isi **Parameter** widget dengan posisinya
-   (kecil: `kiri atas`, `kanan tengah`, …; sedang: `atas`/`tengah`/`bawah`; besar: `atas`/`bawah`).
+Petunjuk singkat untuk dikirim ke pengguna iPhone: [`ios/PASANG.md`](ios/PASANG.md).
 
 Juga bisa dipasang di **layar kunci** (kotak, bulat, atau satu baris).
 

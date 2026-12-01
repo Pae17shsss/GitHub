@@ -690,6 +690,7 @@ async function main() {
     let widget;
     try {
       const D = await loadData();
+      await loadMascots();   // widget bisa jalan walau script belum pernah dibuka di app
       widget = buildWidget(D, loadSettings(), config.widgetFamily || "medium", args.widgetParameter || "");
     } catch (e) {
       widget = errorWidget(e.message || String(e));
@@ -698,8 +699,17 @@ async function main() {
     return;
   }
 
+  const firstRun = !fm.fileExists(P("settings.json"));
   const D = await loadData();
   await loadMascots();
+  if (firstRun) {
+    saveSettings(loadSettings());
+    const a = new Alert();
+    a.title = "Siap! 🎉 Tinggal pasang widget";
+    a.message = "1. Keluar ke layar utama, tekan lama di area kosong.\n2. Ketuk ＋ (kiri atas) → cari Scriptable.\n3. Pilih ukuran (sedang paling pas) → Tambah Widget.\n4. Tekan lama widget → Edit Widget → Script → pilih \"Xiaobu Widget\".\n\nSelesai! Menu pengaturan ada di script ini kalau mau ganti level, tema, dll.";
+    a.addAction("Oke, siap!");
+    await a.present();
+  }
   const q = args.queryParameters || {};
   if (q.action === "detail") {
     const s = loadSettings();
