@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="xb_bg">#FF1D1933</color>
+    <color name="xb_ink">#FFF1EDFF</color>
+    <color name="xb_ink2">#FFBDB5DE</color>
+    <color name="xb_card">#CC282246</color>
+</resources>

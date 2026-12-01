@@ -1,0 +1,35 @@
+# Xiaobu Widget 小步
+
+Widget Android untuk layar utama yang menampilkan kosakata Mandarin dari app **Xiaobu Kelas**,
+ditemani maskot **Hacimi**.
+
+- Data kosakata diambil dari repo [`mawuA2gais`](https://github.com/Pae17shsss/mawuA2gais)
+  (`data.js`) oleh `tools/export-data.mjs` setiap kali APK dibangun.
+- Gambar Hacimi dirender dari SVG maskot di Xiaobu, ditambah pose "menunjuk".
+- APK dibangun otomatis oleh GitHub Actions (`.github/workflows/xiaobu-widget.yml`)
+  dan diterbitkan di halaman **Releases** repo ini.
+
+## Memasang di HP
+
+1. Buka halaman Releases repo ini di browser HP, unduh `Xiaobu-Widget-x.y.z.apk`.
+2. Buka file-nya. Kalau diminta, izinkan browser memasang aplikasi dari sumber ini.
+3. Buka app **Xiaobu Widget**, atur tampilan, lalu ketuk **Tambahkan widget ke layar utama**.
+
+## Fitur widget
+
+- Ukuran bebas: kecil 1 baris, sedang 4×2, besar 4×3/4×4 (tata letak menyesuaikan).
+- Latar kartu transparan, kepekatannya bisa diatur 0–100%.
+- Hacimi berdiri di samping kartu, menunjuk ke kata, dan bereaksi saat disentuh
+  atau saat arti dibuka. Di malam hari dia mengantuk.
+- Pinyin berwarna sesuai nada (warna sama seperti di Xiaobu).
+- Ketuk hanzi → kartu detail + suara Mandarin (TTS zh-TW), arti per huruf, tombol "Sudah hafal".
+- Mode tebak arti, pilihan level, bahasa arti (Indonesia/English), dan ganti kata otomatis.
+
+## Build lokal
+
+Butuh Android SDK (platform 35) dan JDK 17.
+
+```
+node tools/export-data.mjs ../path/ke/mawuA2gais app/src/main/assets/xiaobu.json
+gradle assembleRelease
+```
