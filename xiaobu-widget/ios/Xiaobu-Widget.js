@@ -14,7 +14,7 @@
    4. (Opsional) Parameter: posisi widget, untuk latar transparan.
    ===================================================================== */
 
-const VERSION = "1.0";
+const VERSION = "1.0.1";
 const BASE = "https://github.com/Pae17shsss/GitHub/releases/latest/download/";
 const SCRIPT_URL = BASE + "Xiaobu-Widget.js";
 const XIAOBU_URL = "https://xiaobu-kelas.netlify.app/";
@@ -39,8 +39,15 @@ const DEFAULTS = {
   known: [],
 };
 
+// Catatan: di Scriptable, readString() mengembalikan null (bukan error) kalau file belum ada,
+// jadi hasilnya selalu dicek dulu supaya tidak pernah mengembalikan null.
 function loadJSON(name, fallback) {
-  try { return JSON.parse(fm.readString(P(name))); } catch (e) { return fallback; }
+  try {
+    const f = P(name);
+    if (!fm.fileExists(f)) return fallback;
+    const v = JSON.parse(fm.readString(f) || "null");
+    return v && typeof v === "object" ? v : fallback;
+  } catch (e) { return fallback; }
 }
 const loadSettings = () => Object.assign({}, DEFAULTS, loadJSON("settings.json", {}));
 const saveSettings = s => fm.writeString(P("settings.json"), JSON.stringify(s));
@@ -683,9 +690,31 @@ async function mainMenu(D) {
   }
 }
 
+/* ---------------- pembaruan otomatis ---------------- */
+
+/** Cek script versi baru paling banyak 2x sehari. Mengembalikan versi baru kalau berhasil diperbarui. */
+async function autoUpdate() {
+  try {
+    const st = loadState();
+    if (st.checkedAt && Date.now() - st.checkedAt < 12 * 3600e3) return null;
+    saveState(Object.assign(st, { checkedAt: Date.now() }));
+    const req = new Request(SCRIPT_URL);
+    req.timeoutInterval = 10;
+    const code = await req.loadString();
+    const m = code && code.match(/const VERSION = "([^"]+)"/);
+    if (!m || m[1] === VERSION || !code.includes("Xiaobu Widget") || code.length < 5000) return null;
+    const own = FileManager.iCloud && module.filename.includes("Documents/iCloud~") ? FileManager.iCloud() : FileManager.local();
+    own.writeString(module.filename, code);
+    return m[1];
+  } catch (e) {
+    return null;
+  }
+}
+
 /* ---------------- jalankan ---------------- */
 
 async function main() {
+  const updated = await autoUpdate();   // berlaku mulai pembaruan widget berikutnya
   if (config.runsInWidget || config.runsInAccessoryWidget) {
     let widget;
     try {
@@ -699,6 +728,13 @@ async function main() {
     return;
   }
 
+  if (updated) {
+    const u = new Alert();
+    u.title = "Xiaobu Widget diperbarui ✨";
+    u.message = `Versi ${updated} sudah terpasang. Tutup script ini lalu buka lagi supaya versi baru dipakai.`;
+    u.addAction("OK");
+    await u.present();
+  }
   const firstRun = !fm.fileExists(P("settings.json"));
   const D = await loadData();
   await loadMascots();
