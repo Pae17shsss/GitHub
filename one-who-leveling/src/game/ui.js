@@ -1,6 +1,6 @@
 // HUD, [SYSTEM] notifications, windows (Status / Inventory / Skill / Menu), dialogue, damage numbers.
 import * as THREE from 'three';
-import { ITEMS, RARITY, SKILLS, SKILL_BY_ID, MASTERY, JOBS, expToNext } from './data.js';
+import { ITEMS, RARITY, SKILLS, SKILL_BY_ID, MASTERY, JOBS, WEAPON_JOB, weaponType, expToNext } from './data.js';
 import { sfx, setMusic, isMusicOn } from '../engine/audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -47,7 +47,11 @@ export class UI {
     const pot = P.inv.find((x) => x.id === 'potion');
     this.el.potionN.textContent = pot ? pot.n : 0;
     this.potionBtn.querySelector('.cd').style.setProperty('--p', (P.cooldowns.potion / 4) * 100);
-    if (this._job !== s.job) { this._job = s.job; this.el.job.textContent = s.job; this.el.job.classList.toggle('mirror', s.job === 'Mirror Blade'); }
+    if (this._job !== s.job) {
+      this._job = s.job; this.el.job.textContent = s.job;
+      const cls = { 'Mirror Blade': 'mirror', Lancer: 'lancer', Mage: 'mage', Assassin: 'assassin' };
+      for (const c of Object.values(cls)) this.el.job.classList.toggle(c, cls[s.job] === c);
+    }
     P.skills.forEach((sk, i) => {
       const b = this.skillBtns[i]; if (!b) return;
       const cd = P.cooldowns['skill' + i];
@@ -216,8 +220,14 @@ export class UI {
     if (a === 'stat' && P.stats.points > 0) { P.stats[arg]++; P.stats.points--; P.recalc(); }
     if (a === 'auto') { const order = ['STR', 'SEN', 'AGI', 'VIT', 'STR']; while (P.stats.points > 0) { P.stats[order[P.stats.points % order.length]]++; P.stats.points--; } P.recalc(); }
     if (a === 'sel') this.selItem = +arg;
-    if (a === 'equip') { const it = P.inv[+arg]; if (it) { P.equip[ITEMS[it.id].slot] = it.id; P.recalc(); this.system(`Equip: <b>${ITEMS[it.id].name}</b>`, '', 1400); } }
-    if (a === 'unequip') { P.equip[arg] = null; P.recalc(); }
+    if (a === 'equip') {
+      const it = P.inv[+arg], I = it && ITEMS[it.id];
+      if (I && I.slot === 'weapon' && weaponType(it.id) !== 'sword' && !P.stats.multiJob) { sfx.denied(); this.system(`Job <b>${WEAPON_JOB[weaponType(it.id)]}</b> belum terbuka.`, 'warn', 1800); }
+      else if (I && I.slot === 'weapon') { this.game.equipWeapon(it.id); this.system(`Equip: <b>${I.name}</b>`, '', 1400); }
+      else if (I) { P.equip[I.slot] = it.id; P.recalc(); this.system(`Equip: <b>${I.name}</b>`, '', 1400); }
+    }
+    if (a === 'job') { if (this.game.switchJob(arg)) this.selSkill = null; }
+    if (a === 'unequip') { if (arg === 'weapon') { sfx.denied(); this.system('Senjata tidak bisa dilepas — ganti dengan senjata lain.', 'warn', 1600); } else { P.equip[arg] = null; P.recalc(); } }
     if (a === 'use') { this.close(); this.game.input.queue.push('potion'); return; }
     if (a === 'music') setMusic(!isMusicOn());
     if (a === 'restart') { location.reload(); return; }
@@ -261,6 +271,11 @@ export class UI {
           ${row('SEN', 'SEN', s.SEN + bonus('SEN'), 1)}
           <div class="st-row"><b>Poin tersisa</b><span class="st-pts">${s.points}</span></div>
           ${s.points ? '<button class="sys-btn" data-do="auto">AUTO</button>' : ''}
+          ${s.multiJob ? `<div class="jobbar"><small>JOB</small>${['sword', 'spear', 'staff', 'dagger'].map((t) => {
+            const name = t === 'sword' && s.mirrorUnlocked ? 'Mirror Blade' : WEAPON_JOB[t], J = JOBS[name];
+            const has = P.inv.some((x) => ITEMS[x.id]?.slot === 'weapon' && weaponType(x.id) === t);
+            return `<button class="sys-btn job-b ${P.wtype === t ? 'on' : 'ghost'}" style="--jc:#${J.color.toString(16).padStart(6, '0')}" data-do="job" data-arg="${t}" ${has ? '' : 'disabled'}>${name}</button>`;
+          }).join('')}</div><div class="st-note">${JOBS[s.job].desc} · Serangan memakai <b>${JOBS[s.job].main}</b>.</div>` : ''}
           <div class="st-note">STR: serangan · AGI: crit & kecepatan · VIT: HP & def · INT: MP & regen · <b>SEN</b>: jendela perfect parry & crit damage</div>
         </div>
       </div>`;
@@ -292,7 +307,8 @@ export class UI {
       const btn = ['weapon', 'armor', 'accessory'].includes(it.slot)
         ? (eq ? `<button class="sys-btn ghost" data-do="unequip" data-arg="${it.slot}">LEPAS</button>` : `<button class="sys-btn" data-do="equip" data-arg="${this.selItem}">PAKAI</button>`)
         : it.slot === 'consumable' ? `<button class="sys-btn" data-do="use">GUNAKAN</button>` : '';
-      det = `<h3 style="color:${R.color}">${it.icon} ${it.name}</h3><div class="rar" style="color:${R.color}">${R.name} · ${it.slot}</div><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul><p>${it.desc}</p>${btn}`;
+      const tl = it.slot === 'weapon' ? `${{ sword: 'Pedang', spear: 'Tombak', staff: 'Tongkat', dagger: 'Belati' }[weaponType(sel.id)]} · ${WEAPON_JOB[weaponType(sel.id)]}` : it.slot;
+      det = `<h3 style="color:${R.color}">${it.icon} ${it.name}</h3><div class="rar" style="color:${R.color}">${R.name} · ${tl}</div><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul><p>${it.desc}</p>${btn}`;
     }
     return `<div class="inv"><div><div class="eqbar">${eqSlot('weapon')}${eqSlot('armor')}${eqSlot('accessory')}</div><div class="inv-grid">${cells}${empty}</div></div><div class="item-detail">${det}</div></div>`;
   }
@@ -304,9 +320,10 @@ export class UI {
       return `<div class="sk-row ${known ? '' : 'locked'} ${sk.fusion ? 'fus' : ''} ${this.selSkill === sk.id ? 'sel' : ''}" data-do="sk" data-arg="${sk.id}">
         <b>${sk.name}</b><span>${known ? `<span class="stars">${stars(sk.id)}</span>` : sk.fusion ? '◆ FUSION' : 'Lv.' + sk.lv}${slot >= 0 ? `<em>${slot + 1}</em>` : ''}${sk.passive ? '<em class="pas">P</em>' : ''}</span></div>`;
     };
-    const fusionKnown = g.flags.originSeen || s.fused.length;
-    const list = SKILLS.swordsman.map(row).join('') + (fusionKnown ? '<div class="sk-sep">SKILL FUSION · ORIGIN</div>' + SKILLS.fusion.filter((f) => s.fused.includes(f.id)).map(row).join('') : '');
-    const sk = SKILL_BY_ID[this.selSkill] || SKILLS.swordsman[0];
+    const J = JOBS[s.job], tree = SKILLS[J.tree] || SKILLS.swordsman;
+    const fusionKnown = J.tree === 'swordsman' && (g.flags.originSeen || s.fused.length);
+    const list = `<div class="sk-sep" style="color:#${J.color.toString(16).padStart(6, '0')}">${s.job.toUpperCase()}</div>` + tree.map(row).join('') + (fusionKnown ? '<div class="sk-sep">SKILL FUSION · ORIGIN</div>' + SKILLS.fusion.filter((f) => s.fused.includes(f.id)).map(row).join('') : '');
+    const sk = (this.selSkill && (tree.some((x) => x.id === this.selSkill) || (fusionKnown && s.fused.includes(this.selSkill))) && SKILL_BY_ID[this.selSkill]) || tree[0];
     const known = P.knows(sk.id), m = P.mastery(sk.id), uses = s.mastery[sk.id] || 0;
     const inst = P.skillInst(sk);
     const next = m < 5 ? `${uses}/${MASTERY[m]} pemakaian → ★${m + 1}` : 'MAX · CD −15%';

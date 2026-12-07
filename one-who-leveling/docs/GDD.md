@@ -180,6 +180,25 @@ Dua skill dengan mastery maksimum ditambah **Fragment of Origin** menghasilkan s
 - Syarat: 30 perfect parry **beruntun** tanpa terkena serangan penuh (guard/dodge tidak memutus). Tahap 10/20/30 diberi tanda; reset saat terkena hit penuh atau mati.
 - Efek: SEN +10, AGI +5, jendela parry +60 ms, perfect parry memantulkan 150% damage, bayangan cermin ikut menebas. Visual: trim & mata perak.
 
+### Origin System: Multi-Job (Hari 4)
+- **Senjata = Job.** Viar tidak terkunci ke satu Job. Senjata yang dipegang menentukan Job, stat serangan utama, combo dasar, dan pohon skill. Skill terbuka berdasarkan Level karakter.
+- **Unlock:** setelah Lantai 1 selesai, bicara dengan Paman Dorr. Cutscene panel memberi *Training Spear*, *Apprentice Staff*, dan *Twin Knives*.
+- **Ganti Job:** tombol JOB di STATUS memakai senjata terbaik untuk tipe itu. Bisa juga dengan memakai senjatanya di INV. Slot skill disimpan per Job. Pedang + Mirror Blade tetap menjadi Mirror Blade.
+- **Lancer (STR)**
+  - Combo: tusuk–tusuk–sapu–lunge.
+  - *Piercing Line*, *Gale Thrusts*, ⓟ *Long Reach* (≥2,8 m: crit +20%, dmg ×1,15), *Moon Sweep*, *Thunder Javelin*.
+  - Ultimate: **Heaven's Pike**, lompat lalu menghunjam, diikuti 7 sambaran petir.
+- **Mage (INT)**
+  - Combo: peluru sihir pelacak (1–1–3).
+  - *Flame Orb*, *Frost Nova* (membekukan), ⓟ *Mana Flow* (regen MP ×1,35, +MP per hit), *Chain Lightning* (6 lompatan), *Meteor* (melempar musuh ke udara).
+  - Ultimate: **Nine Star Requiem**, 9 bintang jatuh.
+- **Assassin (AGI)**
+  - Combo: 5 tebasan cepat dua tangan.
+  - *Viper Fang* (teleport ke belakang, pasti crit), *Crimson Flurry*, ⓟ *Backstab* (dari belakang: crit +40%, dmg ×1,3), *Smoke Veil* (stealth 4 dtk, musuh kehilangan jejak, serangan pertama ×3), *Fan of Knives*.
+  - Ultimate: **Nocturne Execution**, berpindah di antara 8 target, lalu semua tebasan pecah bersamaan.
+- **Senjata Origin Moonfall:** jatuh saat *Echo of Ignar* dikalahkan oleh Lancer. Setiap serangan dasar ke-4 memanggil petir.
+- Trial of Echoes: setiap 5 gelombang ada tambahan senjata Job acak, makin langka di gelombang 10 dan 15.
+
 ### Trial of Echoes (Hari 3)
 Arena tanpa akhir setelah Lantai 1 selesai (portal di halaman menara / arena). Gema monster ber-level sesuai pemain, echo boss tiap 5 gelombang (Warden, lalu Ignar tiap 10). Atmosfer sendiri: teal–ungu dingin.
 
@@ -203,7 +222,7 @@ Arena tanpa akhir setelah Lantai 1 selesai (portal di halaman menara / arena). G
 | **1** | GDD · engine 3D cel-shading · kontrol sentuh HP · combat (kombo, dodge, perfect parry, posture) · 4 skill Swordsman · Lantai 1 lengkap (mobs, mini boss, high boss, ruang rahasia) · System UI · EXP/Gold/Drop · SFX & musik sintetis |
 | **2** ✅ | Cutscene panel manhwa (shot 3D asli, balon dialog, SFX, speed lines) untuk intro, altar, Warden, Ignar & ending · NPC Paman Dorr & Seyra (bisa diajak bicara) · model Viar (wajah, syal, tas porter) · target ring, debu langkah |
 | **3** ✅ | Skill 5–10 Swordsman, mastery ★ & slot skill, **Skill Fusion** (3 resep), Hidden Job **Mirror Blade**, cut-in skill, **Trial of Echoes** |
-| 4 | Job lain (Lancer, Mage, Assassin) dan senjatanya |
+| **4** ✅ | **Origin System multi-job**: Lancer, Mage, Assassin (combo dasar, 6 skill/job termasuk pasif & ultimate), 13 senjata baru, ganti Job lewat senjata, slot skill per Job, cutscene Dorr |
 | 5 | Kota hub (Dorr, Bram, Mira, Grell), toko, enhancement, quest NPC |
 | 6 | Lantai 2, nuansa MMO (pemain bot, world chat, guild, ranking) |
 | 7 | Save/Load penuh, balancing, optimasi HP, deploy |

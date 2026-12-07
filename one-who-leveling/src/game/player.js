@@ -1,7 +1,8 @@
 // Mah Mate Viar: movement, combo, dodge, perfect parry, skills.
 import * as THREE from 'three';
 import { buildViar, blankPose, locomotion, samplePose, applyPose, blobShadow } from './models.js';
-import { ITEMS, expToNext, SKILL_BY_ID, masteryLevel, MASTERY, JOBS } from './data.js';
+import { ITEMS, expToNext, SKILL_BY_ID, masteryLevel, MASTERY, JOBS, SKILLS, WEAPON_JOB, weaponType, DEFAULT_SLOTS } from './data.js';
+import { buildJobActs, basicFx, onBasicStart, startJobSkill, updateJobAction } from './jobs.js';
 import { sfx } from '../engine/audio.js';
 
 const PI = Math.PI;
@@ -81,6 +82,10 @@ const ACT = {
   dead: { dur: 1.2, keys: [k(0, P.hurt), k(0.4, P.dead, easeOut), k(1, P.dead)] },
 };
 
+Object.assign(ACT, buildJobActs(P, k, easeOut, linear, BLADE_OUT));
+const WRIST = { sword: 1.9, spear: 0.6, staff: -1.25, dagger: 1.9 };
+const AIM = { sword: 6.5, spear: 7.5, staff: 14, dagger: 6.5 };
+
 export class Player {
   constructor(game) {
     this.game = game;
@@ -100,7 +105,7 @@ export class Player {
     this.skills = [];
     this.hitThisAction = new Set();
     this.parryStreak = 0;
-    this.stats = { level: 1, exp: 0, points: 0, STR: 5, AGI: 5, VIT: 5, INT: 5, SEN: 5, gold: 0, job: 'Swordsman', title: '—', mastery: {}, slots: ['crescent', 'step', 'whirl', 'sky'], fused: [] };
+    this.stats = { level: 1, exp: 0, points: 0, STR: 5, AGI: 5, VIT: 5, INT: 5, SEN: 5, gold: 0, job: 'Swordsman', title: '—', mastery: {}, slots: ['crescent', 'step', 'whirl', 'sky'], slotsBy: {}, fused: [], mirrorUnlocked: false, multiJob: false };
     this.inv = [{ id: 'potion', n: 3 }, { id: 'rusty_sword', n: 1 }, { id: 'leather_coat', n: 1 }];
     this.equip = { weapon: 'rusty_sword', armor: 'leather_coat', accessory: null };
     this.cdMax = {};
@@ -116,7 +121,20 @@ export class Player {
     const s = this.stats, eq = ['weapon', 'armor', 'accessory'].map((k) => this.equip[k] && ITEMS[this.equip[k]]).filter(Boolean);
     const bonus = { STR: 0, AGI: 0, VIT: 0, INT: 0, SEN: 0 };
     let watk = 0, def = 0, crit = 0;
-    const J = JOBS[s.job] || {};
+    // Origin System: the equipped weapon decides the job
+    if (s.job === 'Mirror Blade') s.mirrorUnlocked = true;
+    const wt = weaponType(this.equip.weapon);
+    const prevType = this.wtype;
+    this.wtype = wt;
+    s.job = wt === 'sword' && s.mirrorUnlocked ? 'Mirror Blade' : WEAPON_JOB[wt];
+    this.jobKey = WEAPON_JOB[wt];
+    const J = JOBS[s.job];
+    this.treeIds = new Set((SKILLS[J.tree] || []).map((x) => x.id));
+    this.equipItem = ITEMS[this.equip.weapon];
+    if (!s.slotsBy || typeof s.slotsBy !== 'object') s.slotsBy = {};
+    if (!s.slotsBy.sword && Array.isArray(s.slots) && s.slots.length === 4 && s.slots.every((x) => !x || SKILL_BY_ID[x]?.tree === 'swordsman' || (SKILL_BY_ID[x] && !SKILL_BY_ID[x].tree))) s.slotsBy.sword = s.slots;
+    if (!Array.isArray(s.slotsBy[wt]) || s.slotsBy[wt].length !== 4) s.slotsBy[wt] = DEFAULT_SLOTS[wt].slice();
+    s.slots = s.slotsBy[wt];
     for (const k in J.stats || {}) bonus[k] += J.stats[k];
     for (const it of eq) {
       watk += it.atk || 0; def += it.def || 0; crit += it.crit || 0;
@@ -127,23 +145,29 @@ export class Player {
     const oldMax = this.maxHp, oldMp = this.maxMp;
     this.maxHp = Math.round(110 + T.VIT * 14 + s.level * 12);
     this.maxMp = Math.round(50 + T.INT * 6 + s.level * 4);
-    this.atk = Math.round(8 + s.level * 2.5 + T.STR * 2.4 + watk);
+    this.atk = Math.round(8 + s.level * 2.5 + T[J.main || 'STR'] * 2.4 + watk);
     this.def = Math.round(T.VIT * 1.5 + def);
     this.critRate = Math.min(0.6, 0.05 + T.AGI * 0.006 + crit / 100);
     this.critDmg = 1.6 + T.SEN * 0.01;
     this.parryWindow = Math.min(0.32, 0.2 + T.SEN * 0.0025) + (J.parry || 0);
     this.mirror = s.job === 'Mirror Blade';
-    this.rig.extras.trimMat?.color.set(this.mirror ? 0xe6f2ff : 0x57c7ff).multiplyScalar(1.8);
+    this.rig.extras.trimMat?.color.set(J.trim).multiplyScalar(1.8);
+    for (const k in this.rig.extras.weapons || {}) for (const w of this.rig.extras.weapons[k]) w.visible = k === wt;
     this.atkSpeed = Math.min(1.35, 1 + T.AGI * 0.006);
     this.parryHeal = eq.reduce((a, it) => a + (it.parryHeal || 0), 0);
     if (oldMax) { this.hp = Math.min(this.maxHp, this.hp + Math.max(0, this.maxHp - oldMax)); this.mp = Math.min(this.maxMp, this.mp + Math.max(0, this.maxMp - oldMp)); }
     // weapon visual tint by rarity
     const w = ITEMS[this.equip.weapon];
-    if (w && this.rig.extras.sword) {
-      const edge = this.rig.extras.sword.userData.edge;
+    if (w && this.rig.extras.weapons) {
       const cols = [0x8fb6d6, 0x6fd4ff, 0x6fd4ff, 0xb569ff, 0xffc94d, 0xff7dd8];
-      edge.material = edge.material.clone(); edge.material.color.set(this.equip.weapon === 'ignar_ember' ? 0xff4a20 : cols[w.rarity]).multiplyScalar(2.4);
+      const c = this.equip.weapon === 'ignar_ember' ? 0xff4a20 : w.origin === 'moonfall' ? 0xc9b2ff : wt === 'sword' ? cols[w.rarity] : w.rarity >= 3 ? cols[w.rarity] : J.color;
+      for (const m of this.rig.extras.weapons[wt]) {
+        const edge = m.userData.edge; if (!edge) continue;
+        if (!edge.userData.ownMat) { edge.material = edge.material.clone(); edge.userData.ownMat = true; }
+        edge.material.color.set(c).multiplyScalar(2.4);
+      }
     }
+    if (prevType && prevType !== wt) { this.comboStep = 0; this.refreshSkills(); }
   }
   gainExp(n) {
     const s = this.stats; s.exp += n;
@@ -154,7 +178,14 @@ export class Player {
       this.game.onLevelUp(s.level);
     }
   }
-  skillColor() { return this.equip.weapon === 'ignar_ember' ? 0xff5a2a : this.equip.weapon === 'oath_rogan' ? 0xff7dd8 : this.mirror ? 0xd8ecff : 0x5fd0ff; }
+  skillColor() {
+    if (this.equip.weapon === 'ignar_ember') return 0xff5a2a;
+    if (this.equip.weapon === 'oath_rogan') return 0xff7dd8;
+    if (this.equipItem?.origin === 'moonfall') return 0xc9b2ff;
+    return JOBS[this.stats.job]?.color ?? 0x5fd0ff;
+  }
+  /** a passive is active only while its job is the current one */
+  passive(id) { return this.treeIds?.has(id) && this.knows(id); }
   // ---------------- skills / mastery ----------------
   knows(id) {
     const sk = SKILL_BY_ID[id]; if (!sk) return false;
@@ -174,7 +205,10 @@ export class Player {
   refreshSkills() {
     const s = this.stats;
     s.mastery = s.mastery || {}; s.fused = s.fused || [];
-    if (!Array.isArray(s.slots) || s.slots.length !== 4) s.slots = ['crescent', 'step', 'whirl', 'sky'];
+    const wt = this.wtype || 'sword';
+    if (!s.slotsBy) s.slotsBy = {};
+    if (!Array.isArray(s.slots) || s.slots.length !== 4) s.slots = DEFAULT_SLOTS[wt].slice();
+    s.slotsBy[wt] = s.slots;
     this.skills = s.slots.map((id) => (id && SKILL_BY_ID[id] && !SKILL_BY_ID[id].passive ? SKILL_BY_ID[id] : null));
     this.game.ui?.refreshSkillIcons?.();
   }
@@ -188,8 +222,9 @@ export class Player {
     this.comboTimer = Math.max(0, this.comboTimer - dt);
     if (this.comboTimer <= 0 && !this.action) this.comboStep = 0;
     if (!this.dead) {
-      this.mp = Math.min(this.maxMp, this.mp + dt * (2.2 + this.total.INT * 0.08));
+      this.mp = Math.min(this.maxMp, this.mp + dt * (2.2 + this.total.INT * 0.08) * (this.passive('manaflow') ? 1.35 : 1));
     }
+    if (this.stealthT > 0) { this.stealthT -= dt; if (this.stealthT <= 0) this.breakStealth(); }
 
     // ----- input → buffered intent -----
     const g = this.game;
@@ -242,10 +277,13 @@ export class Player {
     }
 
     // ----- pose -----
-    locomotion(this.base, this.phase, this.speed, this.time, { weaponArm: true, wristR: 1.9 });
-    if (!this.action) { // sword ready stance when idle
+    locomotion(this.base, this.phase, this.speed, this.time, { weaponArm: true, wristR: WRIST[this.wtype] ?? 1.9 });
+    if (!this.action) { // weapon ready stance when idle
       const r = 1 - Math.min(1, this.speed * 1.5);
-      this.base.shR[0] += -0.25 * r; this.base.shR[2] += -0.1 * r; this.base.elR[0] += -0.4 * r;
+      if (this.wtype === 'staff') { this.base.shR[0] += -0.1 * r; this.base.elR[0] += -0.25 * r; }
+      else if (this.wtype === 'spear') { this.base.shR[0] += -0.2 * r; this.base.elR[0] += -0.7 * r; this.base.shL[0] += -0.5 * r; this.base.elL[0] += -0.6 * r; }
+      else { this.base.shR[0] += -0.25 * r; this.base.shR[2] += -0.1 * r; this.base.elR[0] += -0.4 * r; }
+      if (this.wtype === 'dagger') { this.base.shL[0] += -0.3 * r; this.base.elL[0] += -0.6 * r; this.base.wrL[0] = 1.9; }
     }
     let pose = this.base;
     if (this.action) {
@@ -288,8 +326,13 @@ export class Player {
   }
 
   swordTip(out = new THREE.Vector3()) {
-    const s = this.rig.extras.sword; s.updateWorldMatrix(true, false);
-    return out.set(0, 0, 1.1).applyMatrix4(s.matrixWorld);
+    const s = this.rig.extras.weapons?.[this.wtype]?.[0] || this.rig.extras.sword; s.updateWorldMatrix(true, false);
+    return out.set(0, 0, s.userData.length ?? 1.1).applyMatrix4(s.matrixWorld);
+  }
+  breakStealth() {
+    if (!this.stealthT && !this.game.jobFilter) return;
+    this.stealthT = 0;
+    this.game.setJobFilter?.(null);
   }
   forward(out = new THREE.Vector3()) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
 
@@ -335,9 +378,11 @@ export class Player {
     }
     if (a === 'attack') {
       if (!this.canAct('attack')) return;
+      const C = JOBS[this.stats.job]?.combo || ['atk1', 'atk2', 'atk3'];
       const next = this.action && this.action.name.startsWith('atk') ? this.comboStep + 1 : (this.comboTimer > 0 ? this.comboStep + 1 : 1);
-      this.comboStep = next > 3 ? 1 : next;
-      this.start('atk' + this.comboStep, wx, wz, mlen);
+      this.comboStep = next > C.length ? 1 : next;
+      this.start(C[this.comboStep - 1], wx, wz, mlen);
+      onBasicStart(this, C[this.comboStep - 1]);
       this.queued = null;
     } else if (a === 'dodge') {
       if (this.cooldowns.dodge > 0 || !this.canAct('dodge')) return;
@@ -413,14 +458,14 @@ export class Player {
       this.action.dir = this.forward().clone();
       g.vfx.ring(this.pos, 0x57c7ff, { r0: 0.2, r1: 1.6, dur: 0.3, width: 0.3 });
     } else if (name.startsWith('atk') || name.startsWith('air') || name === 'launch' || name === 'plunge' || skill) {
-      const target = g.findTarget(this.pos, this.yaw, skill ? 12 : 6.5);
+      const target = g.findTarget(this.pos, this.yaw, skill ? (this.wtype === 'staff' ? 15 : 12) : AIM[this.wtype] ?? 6.5);
       if (target) {
         this.yaw = Math.atan2(target.pos.x - this.pos.x, target.pos.z - this.pos.z);
         this.action.target = target;
       } else if (mlen > 0.1) this.yaw = Math.atan2(wx, wz);
       this.targetYaw = this.yaw;
       if (def.iframes) this.iframes = def.iframes;
-      if (name.startsWith('atk') || name === 'launch') { this.comboTimer = 0.9; sfx.swing(name === 'atk3' || name === 'launch' ? 1.4 : 1); }
+      if (name.startsWith('atk') || name === 'launch') { this.comboTimer = 0.9; if (!def.fx || def.fx.type !== 'bolt') sfx.swing(def.hits?.[0]?.heavy || name === 'launch' ? 1.4 : this.wtype === 'dagger' ? 0.75 : 1); }
       this.action.trail = true;
     } else if (name === 'parry') {
       if (mlen > 0.1) this.yaw = this.targetYaw = Math.atan2(wx, wz);
@@ -432,7 +477,7 @@ export class Player {
 
   startSkill(sk) {
     const g = this.game, col = this.skillColor();
-    if (!['zenith', 'tempest', 'falling'].includes(sk.id)) g.ui.skillCallout(sk.name);
+    if (!['zenith', 'tempest', 'falling', 'pike', 'starfall', 'nocturne'].includes(sk.id)) g.ui.skillCallout(sk.name);
     if (sk.id === 'crescent') sfx.skill('crescent');
     if (sk.id === 'step') { sfx.skill('step'); this.action.from = this.pos.clone(); }
     if (sk.id === 'whirl') { sfx.skill('whirl'); g.vfx.ring(this.pos, col, { r0: 0.5, r1: 3.6, dur: 0.4 }); }
@@ -469,6 +514,7 @@ export class Player {
       this.action.from = this.pos.clone();
       g.vfx.ring(this.pos, col, { r0: 0.3, r1: 3, dur: 0.5 });
     }
+    startJobSkill(this, sk);
   }
 
   updateAction(dt, wx, wz, mlen) {
@@ -489,6 +535,7 @@ export class Player {
       const s = def.slash;
       g.vfx.slash({ pos: this.pos, yaw: this.yaw, roll: s.roll, dir: s.dir, y: s.y, radius: s.radius ?? 2.2, color: this.counterTimer > 0 ? 0xffffff : col, dur: 0.3, pitch: s.pitch ?? 0 });
     }
+    if (def.fx && f >= def.fx.t && !a.fired.has('fx')) { a.fired.add('fx'); basicFx(this, a, def.fx); }
     for (const h of def.hits || []) {
       if (f >= h.t && !a.fired.has(h)) {
         a.fired.add(h);
@@ -722,6 +769,7 @@ export class Player {
         }
         break;
       }
+      default: updateJobAction(this, a, dt, f, wx, wz, mlen);
     }
     if (a.t >= a.dur) {
       if (a.name === 'dead') { a.t = a.dur; return; }

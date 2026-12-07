@@ -78,6 +78,13 @@ export class Enemy {
     // posture regen
     this.postureIdle += dt;
     if (this.postureIdle > 2.2 && this.state !== 'groggy') this.posture = Math.max(0, this.posture - this.maxPosture * 0.06 * dt);
+    // Frost Nova: frozen solid, no AI, no animation
+    if (this.frozenT > 0 && !this.dead) {
+      this.frozenT -= dt;
+      if (this.ice) { this.ice.position.set(this.pos.x, this.pos.y + 0.9 * this.rig.root.userData.s0, this.pos.z); this.ice.material.opacity = 0.55 + Math.sin(this.time * 6) * 0.05; }
+      if (this.frozenT <= 0) this.thaw();
+      return true;
+    }
 
     switch (this.state) {
       case 'spawn': {
@@ -91,6 +98,11 @@ export class Enemy {
           if (dist < this.D.aggro) this.alert(); else break;
         }
         if (P.dead) { break; }
+        if (P.stealthT > 0) { // Shadow Veil: lost track of the player
+          this.yaw += Math.sin(this.time * 1.3 + this.strafeDir) * dt * 1.2;
+          this.cool = Math.max(this.cool, 0.5);
+          break;
+        }
         this.cool -= dt;
         this.yaw = lerpAngle(this.yaw, toYaw, 1 - Math.exp(-dt * (this.boss ? 5 : 8)));
         const atk = this.cool <= 0 ? this.pickAttack(dist) : null;
@@ -327,6 +339,29 @@ export class Enemy {
     this.setState('air'); this.vy = v; this.pos.y = Math.max(this.pos.y, 0.05);
   }
 
+  freeze(t) {
+    if (this.dead || this.state === 'spawn' || this.state === 'transition') return;
+    this.releaseToken();
+    if (this.state === 'windup' || this.state === 'attack') this.setState('chase');
+    this.cool = Math.max(this.cool, 0.6);
+    this.frozenT = Math.max(this.frozenT || 0, t);
+    if (!this.ice) {
+      const s0 = this.rig.root.userData.s0 || 1;
+      const geo = new THREE.IcosahedronGeometry(1, 0);
+      const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x9fe8ff).multiplyScalar(1.2), transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+      this.ice = new THREE.Mesh(geo, mat);
+      this.ice.scale.set(this.radius * 1.5 + 0.25, 1.05 * s0, this.radius * 1.5 + 0.25);
+      this.ice.rotation.y = Math.random() * 3;
+      this.game.scene.add(this.ice);
+    }
+  }
+  thaw() {
+    this.frozenT = 0;
+    if (this.ice) {
+      this.game.vfx.burst(this.ice.position, 0x9fe8ff, 14, 4, 0.4, 0.25, 6);
+      this.game.scene.remove(this.ice); this.ice.geometry.dispose(); this.ice.material.dispose(); this.ice = null;
+    }
+  }
   takeDamage(dmg, info = {}) {
     if (this.dead || this.state === 'spawn' || this.state === 'transition') return 0;
     this.hp -= dmg; this.flashT = 0.15; this.postureIdle = 0;
@@ -359,6 +394,7 @@ export class Enemy {
 
   die() {
     this.dead = true; this.hp = 0;
+    if (this.ice) this.thaw();
     this.releaseToken();
     this.setState('dead');
     const g = this.game;
@@ -368,5 +404,5 @@ export class Enemy {
     g.onEnemyKilled(this);
   }
   releaseToken() { if (this.hasToken) { this.hasToken = false; this.game.releaseToken(this); } }
-  remove() { this.game.scene.remove(this.obj, this.shadow); }
+  remove() { if (this.ice) this.thaw(); this.game.scene.remove(this.obj, this.shadow); }
 }

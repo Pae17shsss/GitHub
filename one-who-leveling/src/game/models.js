@@ -154,6 +154,48 @@ export function makeSword(opts = {}) {
   return g;
 }
 
+/** spear: shaft along +Z, grip at the origin, head forward */
+export function makeSpear(opts = {}) {
+  const g = new THREE.Group();
+  const back = opts.back ?? 0.95, front = opts.front ?? 1.15;
+  const shaft = part(g, cyl(0.021, 0.021, back + front, 6), toon(opts.shaft ?? 0x3a2c22), [0, 0, (front - back) / 2], [Math.PI / 2, 0, 0], 0.008);
+  for (const z of [-back + 0.04, 0.12, front - 0.06]) part(g, cyl(0.03, 0.03, 0.05, 6), toon(opts.metal ?? 0xc9a24a), [0, 0, z], [Math.PI / 2, 0, 0], 0.006);
+  const headM = toon(opts.blade ?? 0xe8eef8);
+  part(g, cone(0.06, 0.46, 4), headM, [0, 0, front + 0.21], [Math.PI / 2, Math.PI / 4, 0], 0.008, [0.38, 1, 1]);
+  // side crescent fins
+  for (const sd of [1, -1]) part(g, cone(0.03, 0.18, 4), headM, [0, sd * 0.075, front + 0.06], [sd > 0 ? -0.93 : -2.21, 0, 0], 0.006, [0.4, 1, 1]);
+  const edge = new THREE.Mesh(box(0.01, 0.012, 0.38), glow(opts.edge ?? 0xffc94a, opts.edgeI ?? 2.4)); edge.position.set(0, 0, front + 0.2); g.add(edge);
+  const tassel = part(g, cone(0.035, 0.16, 5), toon(opts.tassel ?? 0xc0392b), [0, -0.05, front - 0.1], [0.2, 0, 0], 0.006);
+  g.userData = { edge, length: front + 0.42, shaft, tassel };
+  return g;
+}
+/** staff: along +Z, crystal at the far end */
+export function makeStaff(opts = {}) {
+  const g = new THREE.Group();
+  const back = 0.42, front = 1.05;
+  part(g, cyl(0.024, 0.03, back + front, 6), toon(opts.wood ?? 0x3b2a4a), [0, 0, (front - back) / 2], [Math.PI / 2, 0, 0], 0.008);
+  const cage = toon(opts.metal ?? 0xb89a5a);
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; part(g, box(0.014, 0.014, 0.24), cage, [Math.cos(a) * 0.06, Math.sin(a) * 0.06, front + 0.06], [Math.sin(a) * 0.25, -Math.cos(a) * 0.25, 0], 0.004); }
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), glow(opts.edge ?? 0xb47dff, opts.edgeI ?? 3, { unique: true }));
+  crystal.position.z = front + 0.1; crystal.scale.set(1, 1, 1.5); g.add(crystal);
+  part(g, cyl(0.04, 0.03, 0.06, 6), cage, [0, 0, front - 0.06], [Math.PI / 2, 0, 0], 0.006);
+  g.userData = { edge: crystal, length: front + 0.1, crystal };
+  return g;
+}
+/** dagger: short blade along +Z */
+export function makeDagger(opts = {}) {
+  const g = new THREE.Group();
+  const len = opts.len ?? 0.36, w = 0.05;
+  const bladeMat = toon(opts.blade ?? 0xd6dbe6);
+  part(g, box(0.014, w, len), bladeMat, [0, 0, 0.1 + len / 2], [0, 0, 0], 0.008);
+  part(g, cone(w * 0.7, 0.1, 4), bladeMat, [0, 0, 0.1 + len + 0.045], [Math.PI / 2, Math.PI / 4, 0], 0.008, [0.3, 1, 1]);
+  const edge = new THREE.Mesh(box(0.016, 0.01, len * 0.95), glow(opts.edge ?? 0xff3b5c, opts.edgeI ?? 2.2)); edge.position.set(0, -w / 2 - 0.002, 0.1 + len / 2); g.add(edge);
+  part(g, box(0.04, 0.12, 0.03), toon(opts.guard ?? 0x2a1018), [0, 0, 0.09], [0, 0, 0], 0.006);
+  part(g, cyl(0.02, 0.02, 0.13, 6), toon(0x0b0d14), [0, 0, 0.02], [Math.PI / 2, 0, 0], 0.006);
+  g.userData = { edge, length: 0.1 + len + 0.08 };
+  return g;
+}
+
 // ------------------------------------------------------------------
 // Mah Mate Viar
 // ------------------------------------------------------------------
@@ -224,6 +266,13 @@ export function buildViar() {
   sword.position.set(0, -0.04, 0.0);
   rig.wrR.add(sword);
   rig.extras.sword = sword;
+  // Day 4: every job weapon lives on the rig; the player shows the one its job uses
+  const spear = makeSpear(); spear.position.set(0, -0.04, 0); rig.wrR.add(spear);
+  const staff = makeStaff(); staff.position.set(0, -0.04, 0); rig.wrR.add(staff);
+  const daggerR = makeDagger(); daggerR.position.set(0, -0.04, 0); rig.wrR.add(daggerR);
+  const daggerL = makeDagger(); daggerL.position.set(0, -0.04, 0); rig.wrL.add(daggerL);
+  rig.extras.weapons = { sword: [sword], spear: [spear], staff: [staff], dagger: [daggerR, daggerL] };
+  for (const k of ['spear', 'staff', 'dagger']) for (const w of rig.extras.weapons[k]) w.visible = false;
   rig.root.scale.setScalar(1.12);
   return rig;
 }

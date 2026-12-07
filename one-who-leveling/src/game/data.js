@@ -20,6 +20,21 @@ export const ITEMS = {
   oath_rogan:    { name: 'Oath of Rogan (Broken)', slot: 'weapon', rarity: 5, icon: '✦', atk: 40, stats: { SEN: 12, VIT: 6 }, crit: 8, parryHeal: 0.06,
                    desc: 'Pedang patah milik Rogan Viar. [Origin] Perfect parry memulihkan 6% HP. Sesuatu di dalamnya masih tertidur…' },
 
+  // ---- Day 4: job weapons (type decides the job) ----
+  training_spear:{ name: 'Training Spear', slot: 'weapon', type: 'spear', rarity: 0, icon: '🔱', atk: 7, desc: 'Tombak latihan dari bengkel Dorr. Gagangnya sudah aus.' },
+  iron_pike:     { name: 'Iron Pike', slot: 'weapon', type: 'spear', rarity: 1, icon: '🔱', atk: 14, desc: 'Tombak besi standar barisan depan.' },
+  storm_glaive:  { name: 'Storm Glaive', slot: 'weapon', type: 'spear', rarity: 3, icon: '🔱', atk: 36, stats: { AGI: 4 }, crit: 6, desc: 'Ujungnya berdengung seperti badai yang tertahan.' },
+  silver_lance:  { name: 'Silver Crescent Lance', slot: 'weapon', type: 'spear', rarity: 4, icon: '🔱', atk: 55, stats: { AGI: 6, SEN: 6 }, crit: 8, desc: 'Tombak perak berbilah bulan sabit. Sangat ringan untuk ukurannya.' },
+  moonfall:      { name: 'Moonfall', slot: 'weapon', type: 'spear', rarity: 5, icon: '✦', atk: 64, stats: { AGI: 8, SEN: 10 }, crit: 10, origin: 'moonfall',
+                   desc: '[Origin] Tombak yang jatuh bersama bulan. Setiap serangan dasar ke-4 memanggil petir dari langit.' },
+  apprentice_staff:{ name: 'Apprentice Staff', slot: 'weapon', type: 'staff', rarity: 0, icon: '🪄', atk: 6, stats: { INT: 3 }, desc: 'Tongkat murid. Kristalnya retak, tapi masih menyala.' },
+  gloom_rod:     { name: 'Gloom Rod', slot: 'weapon', type: 'staff', rarity: 2, icon: '🪄', atk: 18, stats: { INT: 6 }, desc: 'Tongkat dari tulang Gloomling. Menyerap cahaya di sekitarnya.' },
+  cinder_scepter:{ name: 'Cinder Scepter', slot: 'weapon', type: 'staff', rarity: 3, icon: '🪄', atk: 30, stats: { INT: 10 }, crit: 4, desc: 'Bara di ujungnya tidak pernah padam.' },
+  grimoire_nine: { name: 'Grimoire of Nine Stars', slot: 'weapon', type: 'staff', rarity: 4, icon: '📖', atk: 50, stats: { INT: 14, SEN: 4 }, crit: 6, desc: 'Grimoire berisi sembilan rasi bintang. Halamannya membalik sendiri.' },
+  twin_knives:   { name: 'Twin Knives', slot: 'weapon', type: 'dagger', rarity: 0, icon: '🗡', atk: 6, stats: { AGI: 2 }, desc: 'Sepasang pisau porter. Lebih tajam dari kelihatannya.' },
+  viper_kris:    { name: 'Viper Kris', slot: 'weapon', type: 'dagger', rarity: 2, icon: '🗡', atk: 18, stats: { AGI: 5 }, crit: 6, desc: 'Bilah berkelok seperti ular. Lukanya sulit menutup.' },
+  twin_nocturne: { name: 'Twin Fangs of Nocturne', slot: 'weapon', type: 'dagger', rarity: 4, icon: '🗡', atk: 48, stats: { AGI: 12 }, crit: 14, desc: 'Dua taring malam. Bayangan pemiliknya bergerak sedikit lebih cepat.' },
+
   leather_coat:  { name: 'Porter Coat', slot: 'armor', rarity: 0, icon: '🧥', def: 4, desc: 'Mantel lusuh. Banyak kantong.' },
   hunter_coat:   { name: 'Hunter Coat', slot: 'armor', rarity: 2, icon: '🧥', def: 12, stats: { VIT: 3 }, desc: 'Mantel resmi Asosiasi Hunter.' },
   chain_mail:    { name: 'Warden Chainmail', slot: 'armor', rarity: 3, icon: '🛡', def: 22, stats: { VIT: 6 }, desc: 'Berat, tapi hampir mustahil ditembus.' },
@@ -56,6 +71,31 @@ export const SKILLS = {
     { id: 'mirrorsev', name: 'Mirror Severance', from: ['riposte', 'severance'], passive: true, fusion: true, mult: 3.4, lv: 1,
       desc: '[FUSION · PASIF] Setiap perfect parry memotong ruang ke arah penyerang secara otomatis, gratis.' },
   ],
+  // ---- Day 4: other jobs (Origin System lets Viar take any job; the weapon decides) ----
+  lancer: [
+    { id: 'pierce', name: 'Piercing Line', short: 'PIERCE', lv: 1, mp: 12, cd: 4, mult: 2.4, desc: 'Melesat 6 m dengan tusukan lurus. Semua musuh di garis itu tertembus.', ready: true },
+    { id: 'gale', name: 'Gale Thrusts', short: 'GALE\nTHRUST', lv: 2, mp: 16, cd: 6, mult: 0.45, desc: 'Sepuluh tusukan secepat angin ke depan, jangkauan panjang.', ready: true },
+    { id: 'reach', name: 'Long Reach', lv: 3, passive: true, desc: 'PASIF. Serangan ke musuh yang berjarak 2,8 m atau lebih: crit +20% dan damage +15%.' },
+    { id: 'moonsweep', name: 'Moon Sweep', short: 'MOON\nSWEEP', lv: 4, mp: 20, cd: 8, mult: 1.9, desc: 'Ayunan tombak 360° yang mendorong semua musuh menjauh. Damage posture besar.', ready: true },
+    { id: 'javelin', name: 'Thunder Javelin', short: 'THUNDER\nJAVELIN', lv: 6, mp: 26, cd: 11, mult: 3.0, desc: 'Melempar tombak petir yang menembus, lalu meledak di ujung lintasan.', ready: true },
+    { id: 'pike', name: "Heaven's Pike", short: 'HEAVEN\nPIKE', lv: 9, mp: 48, cd: 26, mult: 8.5, desc: 'PAMUNGKAS. Melompat tinggi dan menancapkan tombak; tujuh petir menyambar di sekitarnya.', ready: true },
+  ],
+  mage: [
+    { id: 'flameorb', name: 'Flame Orb', short: 'FLAME\nORB', lv: 1, mp: 14, cd: 4, mult: 2.6, desc: 'Bola api lambat yang meledak saat menyentuh musuh (area 3 m).', ready: true },
+    { id: 'frostnova', name: 'Frost Nova', short: 'FROST\nNOVA', lv: 2, mp: 18, cd: 9, mult: 1.4, desc: 'Ledakan es di sekitar Viar. Musuh dalam 4,5 m membeku 2,2 detik.', ready: true },
+    { id: 'manaflow', name: 'Mana Flow', lv: 3, passive: true, desc: 'PASIF. Serangan dasar memulihkan MP. Regenerasi MP +35%.' },
+    { id: 'chain', name: 'Chain Lightning', short: 'CHAIN\nBOLT', lv: 4, mp: 22, cd: 6, mult: 1.7, desc: 'Petir yang melompat ke enam musuh berbeda.', ready: true },
+    { id: 'meteor', name: 'Meteor', short: 'METEOR', lv: 6, mp: 34, cd: 14, mult: 5.5, desc: 'Memanggil meteor ke posisi musuh. Area 4,5 m, membuat musuh terlempar.', ready: true },
+    { id: 'starfall', name: 'Nine Star Requiem', short: 'NINE\nSTARS', lv: 9, mp: 60, cd: 30, mult: 1.6, desc: 'PAMUNGKAS. Sembilan bintang jatuh satu per satu ke musuh di sekitar.', ready: true },
+  ],
+  assassin: [
+    { id: 'viper', name: 'Viper Fang', short: 'VIPER\nFANG', lv: 1, mp: 10, cd: 3.5, mult: 2.6, desc: 'Menghilang dan muncul di belakang musuh, lalu menusuk. Selalu crit.', ready: true },
+    { id: 'flurry', name: 'Crimson Flurry', short: 'CRIMSON\nFLURRY', lv: 2, mp: 16, cd: 7, mult: 0.5, desc: 'Tarian belati berputar sambil maju: 10 hit.', ready: true },
+    { id: 'backstab', name: 'Backstab', lv: 3, passive: true, desc: 'PASIF. Serangan dari belakang musuh: crit +40% dan damage +30%.' },
+    { id: 'veil', name: 'Smoke Veil', short: 'SMOKE\nVEIL', lv: 4, mp: 20, cd: 16, dur: 4, desc: 'Bom asap. Viar tak terlihat 4 detik: musuh berhenti menyerang, serangan pertama dari asap ×3.', ready: true },
+    { id: 'fan', name: 'Fan of Knives', short: 'FAN OF\nKNIVES', lv: 6, mp: 24, cd: 9, mult: 1.3, desc: 'Melempar sembilan pisau dalam kipas lebar di depan.', ready: true },
+    { id: 'nocturne', name: 'Nocturne Execution', short: 'NOC-\nTURNE', lv: 9, mp: 45, cd: 26, mult: 3.0, desc: 'PAMUNGKAS. Waktu berhenti; Viar menebas hingga delapan musuh, lalu semuanya pecah sekaligus.', ready: true },
+  ],
 };
 
 // ---- Enemies ----
@@ -72,12 +112,12 @@ export const ENEMIES = {
       { name: 'slash', windup: 0.7, recover: 0.7, range: 2.0, arc: 1.6, mult: 1, posture: 1, lunge: 2.5 },
       { name: 'heavy', windup: 1.0, recover: 1.0, range: 2.3, arc: 2.2, mult: 1.7, posture: 1.4, red: true, lunge: 1.5, chance: 0.25 },
     ],
-    drops: [['potion', 0.08], ['iron_sword', 0.05], ['leather_coat', 0.03], ['hunter_coat', 0.02], ['gloom_edge', 0.02]],
+    drops: [['potion', 0.08], ['iron_sword', 0.05], ['leather_coat', 0.03], ['hunter_coat', 0.02], ['gloom_edge', 0.02], ['iron_pike', 0.03], ['gloom_rod', 0.02], ['viper_kris', 0.02]],
   },
   hound: {
     name: 'Ash Hound', level: 3, hp: 75, atk: 13, def: 4, speed: 6.4, radius: 0.55, posture: 45, exp: 20, gold: [4, 10], model: 'hound',
     aggro: 20, attacks: [{ name: 'pounce', windup: 0.6, recover: 0.8, range: 2.0, arc: 1.2, mult: 1.1, posture: 1, lunge: 5 }],
-    drops: [['potion', 0.07], ['ring_swift', 0.015]],
+    drops: [['potion', 0.07], ['ring_swift', 0.015], ['viper_kris', 0.025]],
   },
   warden: {
     name: 'Gorrath, the Chain Warden', title: 'MINI BOSS', level: 7, hp: 1500, atk: 26, def: 22, speed: 3.4, radius: 1.1, posture: 220, exp: 320, gold: [140, 180], model: 'warden', boss: true,
@@ -86,7 +126,7 @@ export const ENEMIES = {
       { name: 'double', windup: 0.7, recover: 0.6, range: 3.0, arc: 1.6, mult: 1.0, posture: 0.8, lunge: 1.5, combo: 2, comboGap: 0.55 },
       { name: 'sweep', windup: 1.2, recover: 1.1, range: 5.2, arc: Math.PI * 2, mult: 1.6, posture: 1, red: true, aoe: true, chance: 0.28 },
     ],
-    drops: [['warden_cleaver', 0.6], ['chain_mail', 0.5], ['potion', 1], ['potion', 0.6], ['abyss_crystal', 1]],
+    drops: [['warden_cleaver', 0.6], ['chain_mail', 0.5], ['potion', 1], ['potion', 0.6], ['abyss_crystal', 1], ['storm_glaive', 0.35], ['cinder_scepter', 0.35]],
   },
   ignar: {
     name: 'Ignar, the First Gatekeeper', title: 'GATEKEEPER · LANTAI 1', level: 12, hp: 4600, atk: 38, def: 30, speed: 3.8, radius: 1.2, posture: 340, exp: 1400, gold: [550, 650], model: 'ignar', boss: true,
@@ -97,18 +137,29 @@ export const ENEMIES = {
       { name: 'cleave', windup: 0.85, recover: 0.8, range: 3.8, arc: 2.2, mult: 1.3, posture: 1.2, lunge: 3 },
     ],
     phase2: { at: 0.5, speedMul: 1.25, windupMul: 0.8, fireWave: true },
-    drops: [['ignar_ember', 0.45], ['azure_fang', 0.35], ['gate_sigil', 1], ['abyss_crystal', 1], ['abyss_crystal', 1], ['potion', 1]],
+    drops: [['ignar_ember', 0.45], ['azure_fang', 0.35], ['gate_sigil', 1], ['abyss_crystal', 1], ['abyss_crystal', 1], ['potion', 1], ['silver_lance', 0.25], ['grimoire_nine', 0.25], ['twin_nocturne', 0.25]],
   },
 };
 
 export function expToNext(level) { return Math.round(60 * Math.pow(level, 1.55)); }
 
-export const SKILL_BY_ID = Object.fromEntries([...SKILLS.swordsman, ...SKILLS.fusion].map((k) => [k.id, k]));
+export const SKILL_BY_ID = Object.fromEntries([...SKILLS.swordsman, ...SKILLS.fusion, ...SKILLS.lancer, ...SKILLS.mage, ...SKILLS.assassin].map((k) => [k.id, k]));
 // mastery: uses needed for ★2..★5 (★5 = MAX)
 export const MASTERY = [0, 3, 7, 12, 18];
 export const masteryLevel = (uses = 0) => { let l = 1; for (let i = 1; i < MASTERY.length; i++) if (uses >= MASTERY[i]) l = i + 1; return l; };
+// Jobs: the equipped weapon type decides the job (Origin System = multi-job). main: stat that drives attack power.
 export const JOBS = {
-  Swordsman: { name: 'Swordsman' },
-  'Mirror Blade': { name: 'Mirror Blade', hidden: true, stats: { SEN: 10, AGI: 5 }, parry: 0.06,
+  Swordsman: { name: 'Swordsman', weapon: 'sword', main: 'STR', tree: 'swordsman', color: 0x5fd0ff, trim: 0x57c7ff, combo: ['atk1', 'atk2', 'atk3'],
+    desc: 'Pedang. Seimbang, kombo, counter.' },
+  'Mirror Blade': { name: 'Mirror Blade', weapon: 'sword', main: 'STR', tree: 'swordsman', hidden: true, color: 0xd8ecff, trim: 0xe6f2ff, combo: ['atk1', 'atk2', 'atk3'], stats: { SEN: 10, AGI: 5 }, parry: 0.06,
     desc: 'Hidden Job. Jendela parry +60 ms. Perfect parry memantulkan 150% damage serangan dan memanggil bayangan cermin yang ikut menebas.' },
+  Lancer: { name: 'Lancer', weapon: 'spear', main: 'STR', tree: 'lancer', color: 0xffc94a, trim: 0xffb43a, combo: ['atkL1', 'atkL2', 'atkL3', 'atkL4'],
+    desc: 'Tombak. Jangkauan terpanjang, tusukan beruntun, petir.' },
+  Mage: { name: 'Mage', weapon: 'staff', main: 'INT', tree: 'mage', color: 0xb47dff, trim: 0xa66bff, combo: ['atkM1', 'atkM2', 'atkM3'],
+    desc: 'Tongkat. Serangan jarak jauh (peluru sihir pelacak), AoE besar, elemen api/es/petir.' },
+  Assassin: { name: 'Assassin', weapon: 'dagger', main: 'AGI', tree: 'assassin', color: 0xff3b5c, trim: 0xff2a50, combo: ['atkA1', 'atkA2', 'atkA3', 'atkA4', 'atkA5'],
+    desc: 'Belati ganda. Kombo tercepat, serangan dari belakang, asap & teleport.' },
 };
+export const WEAPON_JOB = { sword: 'Swordsman', spear: 'Lancer', staff: 'Mage', dagger: 'Assassin' };
+export const weaponType = (id) => (id && ITEMS[id] ? ITEMS[id].type || 'sword' : 'sword');
+export const DEFAULT_SLOTS = { sword: ['crescent', 'step', 'whirl', 'sky'], spear: ['pierce', 'gale', 'moonsweep', 'javelin'], staff: ['flameorb', 'frostnova', 'chain', 'meteor'], dagger: ['viper', 'flurry', 'veil', 'fan'] };

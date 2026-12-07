@@ -164,6 +164,15 @@ export function npcTalk(g, n) {
   const cleared = g.stage === 'cleared' || g.flags.floor1Cleared;
   const i = n.talked++;
   if (n.id === 'dorr') {
+    const job = g.player.stats.job;
+    if (g.player.stats.multiJob && i % 2 === 0) {
+      const tips = {
+        Lancer: [['Paman Dorr', 'Tombak itu soal jarak. Biarkan ujungnya yang menyentuh musuh, bukan tubuhmu.'], ['Paman Dorr', 'Tusukan dari jauh lebih tajam. Dan ingat: setiap tusukan keempat, petir yang menjawab.']],
+        Mage: [['Paman Dorr', 'Peluru sihirmu mengejar sendiri. Tugasmu cuma satu: jangan berdiri di tempat yang salah.'], ['Paman Dorr', 'Frost Nova saat dikepung. Lalu jatuhkan Meteor ke mereka yang membeku.']],
+        Assassin: [['Paman Dorr', 'Belati tidak menang adu kuat. Masuk ke belakang mereka, nak. Punggung adalah titik lemah semua makhluk.'], ['Paman Dorr', 'Dari dalam asap, serangan pertamamu bernilai tiga kali lipat.']],
+      };
+      if (tips[job]) return tips[job];
+    }
     if (cleared) return [
       ['Paman Dorr', 'Ignar bilang begitu, ya…'],
       ['Paman Dorr', 'Hm. Jangan percaya semua yang dikatakan monster, nak. Pulang, makan, tidur. Menara tidak akan ke mana-mana.'],
@@ -180,6 +189,16 @@ export function npcTalk(g, n) {
     return sets[Math.min(i, sets.length - 1)];
   }
   if (n.id === 'seyra') {
+    const job = g.player.stats.job;
+    if (g.player.stats.multiJob && job !== 'Swordsman' && job !== 'Mirror Blade' && !g.flags['seyra_' + job]) {
+      g.flags['seyra_' + job] = true;
+      const lines = {
+        Lancer: [['Seyra Valen', '…Tombak? Kemarin kau memegang pedang.'], ['Mah Mate Viar', 'Hari ini tombak.'], ['Seyra Valen', 'Tidak ada yang bisa ganti Job semudah ganti baju. Tidak ada.'], ['Seyra Valen', '(…Kuda-kudanya sempurna. Siapa sebenarnya dia?)']],
+        Mage: [['Seyra Valen', 'Kau… memakai tongkat sihir? Kau bahkan tidak punya Mana Ceiling untuk itu!'], ['Mah Mate Viar', 'Ternyata punya.'], ['Seyra Valen', '……Aku perlu duduk.']],
+        Assassin: [['Seyra Valen', 'Aku tidak mendengar langkahmu datang.'], ['Seyra Valen', 'Jangan berdiri di belakangku seperti itu lagi, porter.']],
+      };
+      return lines[job];
+    }
     if (cleared) return [
       ['Seyra Valen', '…Kau membersihkan Lantai 1 sendirian? Dengan Ceiling F?'],
       ['Seyra Valen', 'Itu tidak mungkin. Cara kau menangkis tadi… itu bukan gerakan porter.'],
@@ -227,5 +246,39 @@ export function fusionPages(g, sk, names) {
         sfx: { t: 'VWOOOM', x: 60, y: 72, rot: 6, size: 0.9 } },
     ] },
     { dark: true, layout: 'one', panels: [{ art: 'system', sysTitle: 'SKILL BARU', sound: ['system'], fx: ['flash'], text: `${sk.name}\n\n${sk.desc}` }] },
+  ];
+}
+
+// ---------------------------------------------------------------- Day 4: Origin System multi-job
+const viarJob = (g, type, pose, trim) => {
+  const P = g.player; P.pos.set(0, 0, 7); faceTo(P, 0, 18); poseRig(P.rig, pose);
+  for (const k in P.rig.extras.weapons) for (const w of P.rig.extras.weapons[k]) w.visible = k === type;
+  P.rig.extras.trimMat.color.set(trim).multiplyScalar(1.8);
+  P.rig.extras.eyeMat.color.setRGB(1.1, 2.0, 2.3);
+};
+export function multiJobPages(g) {
+  const P = g.player, dorr = npc(g, 'dorr');
+  const faceDorr = () => { faceTo(P, dorr.pos.x, dorr.pos.z); };
+  return [
+    { layout: 'l3', panels: [
+      { shot: { setup: () => npcPose(dorr), frame: () => frameRig(dorr.rig, { dist: 2.6, yaw: 0.4, h: 0.1, lookY: -0.1, fov: 36 }) },
+        bubbles: [{ kind: 'speech', who: 'Paman Dorr', t: 'Ignar. Gatekeeper pertama. Dan kau pulang tanpa luka.', x: 6, y: 8, w: 34 }] },
+      { from: 'r', shot: { setup: () => { faceDorr(); viar(g, null, 1.2); }, frame: () => frameRig(P.rig, { dist: 1.2, yaw: 0.4, lookY: -0.05, fov: 30 }) },
+        bubbles: [{ kind: 'speech', who: 'Viar', t: 'Paman… Paman tahu soal System-ku, kan?', x: 6, y: 6, w: 36, tail: 'bl' }] },
+      { from: 'r', shot: { setup: () => npcPose(dorr), frame: () => ({ ...frameRig(dorr.rig, { dist: 0.85, yaw: -0.4, h: 0.03, lookY: -0.02, fov: 26 }), fx: 0.62 }) },
+        tint: 'gold', bubbles: [{ kind: 'speech', who: 'Paman Dorr', t: 'Origin tidak memilih senjata, nak. Senjatalah yang memilihmu. Ambil ketiganya.', x: 30, y: 58, w: 40 }] },
+    ] },
+    { dark: true, layout: 'one', panels: [{ art: 'system', sysTitle: 'ORIGIN SYSTEM', sound: ['origin'], fx: ['flash'],
+      text: '[ Batas Job: TIDAK DITEMUKAN ]\n\nSenjata yang kau pegang = Job-mu.\nSkill tiap Job terbuka sesuai Level.' }] },
+    { dark: true, layout: 'l3', panels: [
+      { shot: { setup: () => viarJob(g, 'spear', POSE_LIB.thrustB, 0xffb43a), frame: () => ({ ...frameRig(P.rig, { dist: 3.6, yaw: 1.2, h: -0.15, lookY: -0.35, fov: 40 }), keyI: 0.7, bloom: 0.45 }) },
+        fx: ['speed'], caption: ['LANCER', 'Tombak · Jangkauan & Petir'], sfx: { t: 'ZAK!', x: 70, y: 68, rot: -6, size: 0.9 } },
+      { from: 'r', shot: { setup: () => viarJob(g, 'staff', POSE_LIB.castUp, 0xa66bff), frame: () => ({ ...frameRig(P.rig, { dist: 4.6, yaw: 0.35, h: -0.1, lookY: 0.15, fov: 40 }), keyI: 0.7, bloom: 0.45 }) },
+        caption: ['MAGE', 'Tongkat · Api, Es, Bintang'] },
+      { from: 'r', shot: { setup: () => viarJob(g, 'dagger', POSE_LIB.dualA, 0xff2a50), frame: () => ({ ...frameRig(P.rig, { dist: 3.0, yaw: 0.6, h: -0.3, lookY: -0.4, fov: 40 }), keyI: 0.7, bloom: 0.45 }) },
+        caption: ['ASSASSIN', 'Belati Ganda · Bayangan'] },
+    ] },
+    { dark: true, layout: 'one', panels: [{ art: 'system', sysTitle: 'JOB TERBUKA', sound: ['system'],
+      text: 'LANCER · MAGE · ASSASSIN\n\n+ Training Spear  + Apprentice Staff  + Twin Knives\n\nGanti Job: tombol JOB di STATUS,\natau pakai senjatanya di INV.' }] },
   ];
 }
