@@ -186,7 +186,7 @@ Dua skill dengan mastery maksimum ditambah **Fragment of Origin** menghasilkan s
 | Hari | Target |
 |---|---|
 | **1** | GDD · engine 3D cel-shading · kontrol sentuh HP · combat (kombo, dodge, perfect parry, posture) · 4 skill Swordsman · Lantai 1 lengkap (mobs, mini boss, high boss, ruang rahasia) · System UI · EXP/Gold/Drop · SFX & musik sintetis |
-| 2 | Polish feel & animasi, cutscene ala panel manhwa, dialog karakter, model karakter lebih detail |
+| **2** ✅ | Cutscene panel manhwa (shot 3D asli, balon dialog, SFX, speed lines) untuk intro, altar, Warden, Ignar & ending · NPC Paman Dorr & Seyra (bisa diajak bicara) · model Viar (wajah, syal, tas porter) · target ring, debu langkah |
 | 3 | Skill 5–10 Swordsman, **Skill Fusion**, Hidden Job Mirror Blade |
 | 4 | Job lain (Lancer, Mage, Assassin) dan senjatanya |
 | 5 | Kota hub (Dorr, Bram, Mira, Grell), toko, enhancement, quest NPC |

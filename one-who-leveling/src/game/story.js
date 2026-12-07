@@ -1,0 +1,197 @@
+// Chapter 1 script: manhwa cutscene pages + NPC talk. All shots are framed on live actors.
+import * as THREE from 'three';
+import { poseRig, frameRig } from './cutscene.js';
+import { POSE_LIB } from './player.js';
+import { ENEMY_POSES } from './enemy.js';
+import { buildIgnar } from './models.js';
+import { NPC_POSES } from './npc.js';
+
+const PI = Math.PI;
+const faceTo = (P, x, z) => { P.yaw = Math.atan2(x - P.pos.x, z - P.pos.z); P.obj.rotation.y = P.yaw; };
+const viar = (g, pose = null, eye = 0.9) => { poseRig(g.player.rig, pose); g.player.rig.extras.eyeMat.color.setRGB(0.5 * eye, 0.9 * eye, eye); };
+const npc = (g, id) => g.npcs.find((n) => n.id === id);
+const npcPose = (n) => poseRig(n.rig, n.pose);
+const SHOCK = { ...POSE_LIB.ready, spine: [-0.15, 0, 0], neck: [-0.12, 0, 0], shL: [-0.9, 0, 0.35], elL: [-1.3, 0, 0], bodyY: 0 };
+
+// ---------------------------------------------------------------- intro
+export function introPages(g) {
+  const P = g.player;
+  const dorr = npc(g, 'dorr'), seyra = npc(g, 'seyra');
+  const atStart = () => { P.pos.set(0, 0, 7); faceTo(P, 0, 18); viar(g, POSE_LIB.ready); };
+  return [
+    { dark: true, layout: 'one', panels: [{
+      shot: { setup: atStart, frame: () => ({ cam: [1.6, 0.7, 0.6], look: [-0.4, 21, 18.9], fov: 68, bloom: 0.35 }) },
+      caption: ['CHAPTER 1', 'Gerbang Pertama'], sound: 'gate', from: 'z',
+      bubbles: [{ kind: 'narr', t: 'Sepuluh tahun lalu, Menara Abyss menembus langit Velmora.', x: 4, y: 6, w: 40 }],
+    }] },
+    { layout: 'h2', panels: [
+      { art: 'system', sysTitle: 'SYSTEM', text: '[ Kebangkitan terdeteksi. ]\n[ Rank: F ]\n[ Level Ceiling: 12 ]', sound: 'system',
+        bubbles: [{ kind: 'narr', t: 'Yang "terbangun" menerima System: Level, Job, Skill… dan sebuah batas. Level Ceiling.', x: 5, y: 70, w: 44 }] },
+      { shot: { setup: atStart, frame: () => frameRig(P.rig, { dist: 2.5, yaw: 0.55, h: -0.25, lookY: -0.45, fov: 36 }) },
+        bubbles: [{ kind: 'narr', t: 'Rank F. Ceiling terendah. Itulah aku, porter yang membawa tas orang lain ke dalam dungeon.', x: 8, y: 72, w: 44 }] },
+    ] },
+    { layout: 'l3', panels: [
+      { shot: { setup: () => { atStart(); npcPose(dorr); }, frame: () => frameRig(dorr.rig, { dist: 2.2, yaw: 0.35, h: 0.05, lookY: -0.3, fov: 38 }) },
+        bubbles: [{ kind: 'speech', who: 'Paman Dorr', t: 'Lantai 1 lagi, Viar? Jangan mati.\nUtangmu padaku belum lunas.', x: 6, y: 8, w: 30 }] },
+      { from: 'r', shot: { setup: () => { atStart(); faceTo(P, dorr.pos.x, dorr.pos.z); viar(g, null); }, frame: () => frameRig(P.rig, { dist: 1.15, yaw: 0.35, lookY: -0.05, fov: 30 }) },
+        bubbles: [{ kind: 'speech', who: 'Viar', t: 'Obat Ibu butuh 3.000 Gold lagi, Paman.', x: 6, y: 6, w: 36, tail: 'bl' }] },
+      { from: 'r', shot: { setup: () => npcPose(dorr), frame: () => ({ ...frameRig(dorr.rig, { dist: 0.8, yaw: -0.45, h: 0.03, lookY: -0.02, fov: 26 }), fx: 0.62 }) },
+        tint: 'gold', bubbles: [{ kind: 'think', t: '(…Mata itu. Sudah waktunya, ya.)', x: 40, y: 58, w: 26 }] },
+    ] },
+    { dark: true, layout: 'one', panels: [{
+      shot: { setup: () => { atStart(); viar(g, null, 4.2); }, frame: () => ({ ...frameRig(P.rig, { dist: 0.95, yaw: 0.12, h: 0.0, lookY: 0.005, fov: 11 }), bloom: 1.0, keyI: 0.8 }) },
+      fx: ['speed', 'glow', 'flash'], sound: ['origin', 'glint'], from: 'z',
+      sfx: { t: 'VWOOONG', x: 76, y: 26, rot: -10, style: 'blue', size: 12 },
+      bubbles: [{ kind: 'sys', who: 'ORIGIN SYSTEM', t: '[ Origin System aktif. ]\n[ Level Ceiling: TIDAK DITEMUKAN. ]', x: 5, y: 62, w: 36 }],
+    }] },
+    { layout: 'h2', panels: [
+      { shot: { setup: () => { atStart(); viar(g, SHOCK, 3); }, frame: () => frameRig(P.rig, { dist: 1.35, yaw: -0.35, h: -0.35, lookY: 0.02, fov: 32 }) },
+        fx: ['speed'], bubbles: [{ kind: 'speech', who: 'Viar', t: '…Apa? Tidak ditemukan?', x: 8, y: 8, w: 40 }] },
+      { art: 'system', sysTitle: 'QUEST UTAMA', text: 'Gerbang Pertama\n\nKalahkan Gatekeeper Lantai 1.\nHadiah: ???', sound: 'system',
+        bubbles: [{ kind: 'speech', who: 'Viar', t: 'Gatekeeper…? Party A-Rank saja butuh sepuluh orang untuk itu.', x: 10, y: 70, w: 42, tail: 'tl' }] },
+    ] },
+    { layout: 't3', panels: [
+      { from: 't', shot: { setup: () => { atStart(); faceTo(P, seyra.pos.x, seyra.pos.z); viar(g, POSE_LIB.ready); npcPose(seyra); },
+          frame: () => ({ cam: [-1.0, 2.0, 4.4], look: [seyra.pos.x, 1.5, seyra.pos.z], fov: 40 }) },
+        bubbles: [{ kind: 'speech', who: 'Seyra Valen', t: 'Porter Rank F masuk Menara sendirian? Lucu.', x: 60, y: 10, w: 30, tail: 'br' }] },
+      { shot: { setup: () => npcPose(seyra), frame: () => ({ ...frameRig(seyra.rig, { dist: 1.15, yaw: 0.3, lookY: -0.04, fov: 30 }), keyI: 0.9, bloom: 0.35 }) }, bubbles: [{ kind: 'speech', who: 'Seyra', t: 'Jangan halangi jalanku. Dan jangan harap ada yang menyelamatkanmu.', x: 6, y: 8, w: 42 }] },
+      { from: 'r', shot: { setup: () => { atStart(); viar(g, null, 2.6); }, frame: () => frameRig(P.rig, { dist: 1.0, yaw: -0.4, h: 0.04, fov: 30 }) },
+        fx: ['vig'], bubbles: [{ kind: 'speech', who: 'Viar', t: '…Kalau System ini serius, aku tidak harus jadi porter selamanya.', x: 8, y: 8, w: 42 }] },
+    ] },
+  ];
+}
+
+// ---------------------------------------------------------------- mini boss
+export function wardenPages(g, b) {
+  const P = g.player;
+  const setup = () => { faceTo(P, b.pos.x, b.pos.z); viar(g, POSE_LIB.ready); poseRig(b.rig, ENEMY_POSES.roar); b.obj.rotation.y = b.yaw = Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z); };
+  return [
+    { dark: true, layout: 'h2', panels: [
+      { shot: { setup: () => { setup(); poseRig(b.rig, ENEMY_POSES.heavy.W); }, frame: () => frameRig(b.rig, { dist: 6.2, yaw: 0.45, h: -2.2, lookY: 0.2, fov: 46 }) },
+        fx: ['shake', 'speed'], sound: ['roar'], sfx: { t: 'KLANG!!', x: 28, y: 22, rot: -12, style: 'red', size: 12 },
+        bubbles: [{ kind: 'boss', who: 'Gorrath', t: '…Bau porter. Kau tersesat, bocah?', x: 40, y: 66, w: 30 }] },
+      { from: 'r', shot: { setup, frame: () => frameRig(P.rig, { dist: 1.1, yaw: 0.4, fov: 30 }) },
+        bubbles: [{ kind: 'speech', who: 'Viar', t: 'Level 7… dan aku masih segini. Oke. Jangan kena serangan yang besar.', x: 8, y: 8, w: 42 }] },
+    ] },
+    { dark: true, layout: 'one', panels: [{ art: 'system', sysTitle: 'ANALISIS ORIGIN', sound: 'system',
+      text: 'Putaran rantai (MERAH) — tidak bisa di-parry → DODGE / LOMPAT\nHantaman biasa (KUNING) — PARRY tepat waktu\nPosture hancur → BREAK: damage ×2.5' }] },
+  ];
+}
+
+// ---------------------------------------------------------------- gatekeeper
+export function ignarPages(g, b, hasOath) {
+  const P = g.player;
+  const setup = (pose = ENEMY_POSES.roar, eye = 1.6) => () => { faceTo(P, b.pos.x, b.pos.z); viar(g, POSE_LIB.ready, eye); poseRig(b.rig, pose); b.obj.rotation.y = b.yaw = Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z); };
+  const pages = [
+    { dark: true, layout: 'one', panels: [{
+      shot: { setup: setup(ENEMY_POSES.heavy.W), frame: () => ({ cam: [P.pos.x + 1.5, 1.4, P.pos.z - 2.5], look: [b.pos.x, 3.2, b.pos.z], fov: 52 }) },
+      tint: 'red', sound: 'gate', from: 'z',
+      bubbles: [{ kind: 'narr', t: 'Udara mendadak panas. Rune merah di lantai menyala satu per satu.', x: 4, y: 6, w: 40 }],
+    }] },
+    { dark: true, layout: 'h2', panels: [
+      { shot: { setup: setup(null), frame: () => ({ ...frameRig(b.rig, { dist: 4.6, yaw: -0.3, h: -1.2, lookY: 0.15, fov: 32 }), keyI: 1.2 }) },
+        bubbles: [{ kind: 'boss', who: 'Ignar', t: 'Mata itu… biru yang sama.\nKau anak Rogan?', x: 6, y: 64, w: 34 }] },
+      { from: 'r', shot: { setup: setup(SHOCK, 2), frame: () => ({ ...frameRig(P.rig, { dist: 1.05, yaw: 0.3, fov: 28 }), keyI: 0.3, bloom: 0.3 }) },
+        fx: ['speed'], bubbles: [{ kind: 'speech', who: 'Viar', t: '…Kau kenal Ayahku?', x: 8, y: 8, w: 40 }] },
+    ] },
+  ];
+  if (hasOath) pages.push({ dark: true, layout: 'one', panels: [{
+    shot: { setup: setup(null), frame: () => ({ ...frameRig(b.rig, { dist: 8, yaw: 0.7, h: -2.2, lookY: -0.8, fov: 44 }), keyI: 1.2 }) }, tint: 'pink',
+    bubbles: [{ kind: 'boss', who: 'Ignar', t: 'Dan kau membawa sumpahnya yang patah. Tunjukkan bahwa pedang itu tidak salah memilih tuan.', x: 50, y: 10, w: 34 }],
+  }] });
+  pages.push({ dark: true, layout: 'h2', panels: [
+    { shot: { setup: setup(ENEMY_POSES.roar), frame: () => ({ ...frameRig(b.rig, { dist: 8.5, yaw: 0.15, h: -2.6, lookY: -0.2, fov: 44 }), keyI: 1.2 }) },
+      fx: ['speed', 'shake'], sound: ['roar'], sfx: { t: 'GRAAAHH!!', x: 50, y: 18, rot: -6, style: 'red', size: 13 },
+      bubbles: [{ kind: 'boss', who: 'Ignar', t: 'Kalahkan aku, dan Menara akan menjawab. Mati di sini, dan kau hanya jadi abu.', x: 6, y: 62, w: 36 }] },
+    { from: 'r', shot: { setup: setup(POSE_LIB.a1a, 3.6), frame: () => ({ ...frameRig(P.rig, { dist: 2.0, yaw: 0.55, h: -0.7, lookY: -0.1, fov: 38 }), keyI: 0.35, bloom: 0.35 }) },
+      fx: ['speed'], sound: 'glint', sfx: { t: 'ZING', x: 78, y: 78, rot: 10, style: 'blue', size: 9 },
+      bubbles: [{ kind: 'shout', t: `Level 12 lawan level ${P.stats.level}.\nAngka tidak menentukan pemenang!`, x: 3, y: 12, w: 44 }] },
+  ] });
+  return pages;
+}
+
+// ---------------------------------------------------------------- hidden altar
+export function altarPages(g) {
+  const P = g.player;
+  const A = new THREE.Vector3(-31, 0, 49);
+  const setup = (eye) => () => { faceTo(P, A.x, A.z); viar(g, null, eye); };
+  const aim = () => { const d = new THREE.Vector3(A.x - P.pos.x, 0, A.z - P.pos.z).normalize(); return { cam: [A.x + d.x * 3.2 + d.z * 1.2, 1.25, A.z + d.z * 3.2 - d.x * 1.2], look: [A.x - d.x * 0.6, 1.1, A.z - d.z * 0.6], fov: 42 }; };
+  return [
+    { dark: true, layout: 'h2', panels: [
+      { shot: { setup: setup(1.6), frame: aim }, tint: 'pink', sound: 'glint',
+        bubbles: [{ kind: 'narr', t: 'Di atas altar, pedang patah tertancap di batu. Cahaya merah muda berdenyut dari retakannya.', x: 5, y: 6, w: 42 }] },
+      { from: 'r', shot: { setup: setup(2.4), frame: () => frameRig(P.rig, { dist: 1.0, yaw: 0.35, fov: 28 }) }, tint: 'pink',
+        bubbles: [{ kind: 'speech', who: 'Viar', t: 'Lambang keluarga Viar…? Ini pedang Ayah.\nOath of Rogan. Kenapa ada di Lantai 1…?', x: 6, y: 8, w: 44 }] },
+    ] },
+    { dark: true, layout: 'one', panels: [{ art: 'system', sysTitle: 'HIDDEN QUEST SELESAI', sound: ['origin'], fx: ['flash'],
+      text: '"Warisan yang Terkubur"\n\nItem ORIGIN didapat: Oath of Rogan\nFungsi baru terbuka: SKILL FUSION (terkunci)\nSyarat: Fragment of Origin + 2 skill mastery maksimum' }] },
+  ];
+}
+
+// ---------------------------------------------------------------- after the gatekeeper
+export function ignarDefeatPages(g, pos) {
+  const P = g.player, dorr = npc(g, 'dorr');
+  let ghost = null;
+  const kneel = () => {
+    if (!ghost) { ghost = buildIgnar(); g.scene.add(ghost.root); }
+    ghost.root.position.copy(pos); ghost.root.rotation.y = Math.atan2(P.pos.x - pos.x, P.pos.z - pos.z);
+    poseRig(ghost, ENEMY_POSES.groggy); faceTo(P, pos.x, pos.z); viar(g, null);
+  };
+  const drop = () => { if (ghost) { g.scene.remove(ghost.root); ghost = null; } };
+  return [
+    { dark: true, layout: 'h2', panels: [
+      { shot: { setup: kneel, cleanup: drop, frame: () => ({ ...frameRig(ghost, { dist: 6.5, yaw: 0.5, h: -1.0, lookY: -0.4, fov: 42 }), keyI: 1.1 }) }, tint: 'mono',
+        bubbles: [{ kind: 'boss', who: 'Ignar', t: '…Hah. Dia juga bertarung seperti itu. Membaca setiap ayunan sebelum datang.', x: 6, y: 62, w: 36 }] },
+      { from: 'r', shot: { setup: kneel, cleanup: drop, frame: () => ({ ...frameRig(P.rig, { dist: 1.05, yaw: -0.3, fov: 28 }), keyI: 0.3, bloom: 0.3 }) },
+        bubbles: [{ kind: 'speech', who: 'Viar', t: 'Rogan… Ayahku. Di mana dia?', x: 8, y: 8, w: 40 }] },
+    ] },
+    { dark: true, layout: 'h2', panels: [
+      { shot: { setup: kneel, cleanup: drop, frame: () => ({ ...frameRig(ghost, { dist: 4.2, yaw: -0.25, h: -0.4, lookY: 0.05, fov: 30 }), keyI: 1.1 }) }, tint: 'gold',
+        bubbles: [{ kind: 'boss', who: 'Ignar', t: 'Masih hidup, nak. Di atas. Jauh di atas.\nPara Warden tidak ingin kau tahu.', x: 6, y: 62, w: 38 }] },
+      { from: 'r', shot: { setup: () => { faceTo(P, 0, 152); viar(g, POSE_LIB.ready, 2.4); }, frame: () => ({ cam: [P.pos.x + 0.8, 1.9, P.pos.z - 3.2], look: [0, 4.5, 152], fov: 50 }) },
+        sound: 'levelUp', bubbles: [{ kind: 'sys', who: 'ORIGIN SYSTEM', t: '[ Quest Utama selesai: Gerbang Pertama ]\n[ Lantai 2 terbuka. ]', x: 6, y: 8, w: 44 }] },
+    ] },
+    { dark: true, layout: 'h2', panels: [
+      { art: 'black', text: 'Sementara itu,\ndi kaki Menara…' },
+      { from: 'r', shot: { setup: () => npcPose(dorr), frame: () => ({ ...frameRig(dorr.rig, { dist: 1.9, yaw: -0.7, h: -0.6, lookY: 0.35, fov: 36 }), zone: 'gate' }) },
+        bubbles: [{ kind: 'think', t: '(Rogan. Anakmu sudah melewati gerbang pertama.)', x: 6, y: 8, w: 40 }] },
+    ] },
+  ];
+}
+
+// ---------------------------------------------------------------- NPC talk (ui.dialog lines)
+export function npcTalk(g, n) {
+  const cleared = g.stage === 'cleared' || g.flags.floor1Cleared;
+  const i = n.talked++;
+  if (n.id === 'dorr') {
+    if (cleared) return [
+      ['Paman Dorr', 'Ignar bilang begitu, ya…'],
+      ['Paman Dorr', 'Hm. Jangan percaya semua yang dikatakan monster, nak. Pulang, makan, tidur. Menara tidak akan ke mana-mana.'],
+    ];
+    const sets = [
+      [['Paman Dorr', 'Pedangmu dipegang terlalu kencang. Musuh kuat tidak dikalahkan dengan tenaga.'],
+       ['Paman Dorr', 'Tunggu ayunannya. Tangkis TEPAT saat mengenai. Itu saja. Monster yang posturnya hancur akan berlutut sendiri.'],
+       ['Mah Mate Viar', 'Paman bicara seperti pernah melawan monster.'],
+       ['Paman Dorr', 'Aku? Aku cuma tukang tempa pemalas. Sana, pergi.']],
+      [['Paman Dorr', 'Kalau ragu, lompat. Serangan yang menyapu lantai tidak bisa mengenai yang ada di udara.'],
+       ['Paman Dorr', 'Dan pukul musuh ke atas dulu sebelum mengejarnya. Rising Slash, lalu tebas di udara. Gaya lama, tapi masih berguna.']],
+      [['Paman Dorr', 'Toma bilang kondisi ibumu stabil. Fokus saja pulang hidup-hidup.']],
+    ];
+    return sets[Math.min(i, sets.length - 1)];
+  }
+  if (n.id === 'seyra') {
+    if (cleared) return [
+      ['Seyra Valen', '…Kau membersihkan Lantai 1 sendirian? Dengan Ceiling F?'],
+      ['Seyra Valen', 'Itu tidak mungkin. Cara kau menangkis tadi… itu bukan gerakan porter.'],
+      ['Mah Mate Viar', 'Aku cuma beruntung.'],
+      ['Seyra Valen', 'Hmph. Lain kali, aku yang akan melihatnya sendiri.'],
+    ];
+    const sets = [
+      [['Seyra Valen', 'Apa? Partyku terlambat. Bukan urusanmu.']],
+      [['Seyra Valen', 'Hall of Gloom selalu datang bergelombang. Kalau kau dikepung, keluar dari kerumunan dulu. Itu nasihat gratis terakhir.']],
+      [['Seyra Valen', '…Kenapa kau masih di sini? Pergi.']],
+    ];
+    return sets[Math.min(i, sets.length - 1)];
+  }
+  return [[n.name, '…']];
+}

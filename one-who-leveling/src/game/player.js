@@ -190,7 +190,13 @@ export class Player {
     this.flipT = Math.max(0, this.flipT - dt);
     this.speed += ((this.action || !this.grounded ? 0 : moveSpeed / 7.2) - this.speed) * (1 - Math.exp(-dt * 12));
     this.phase += dt * (4 + this.speed * 7);
-    if (this.speed > 0.4 && Math.sin(this.phase) * Math.sin(this.phase - dt * 11) < 0) sfx.step();
+    if (this.speed > 0.4 && Math.sin(this.phase) * Math.sin(this.phase - dt * 11) < 0) {
+      sfx.step();
+      if (this.grounded) { // dust puff at the planted foot, tinted by the zone
+        const side = Math.cos(this.phase) > 0 ? 1 : -1, c = Math.cos(this.yaw), sn = Math.sin(this.yaw);
+        g.vfx.burst(new THREE.Vector3(this.pos.x + c * 0.12 * side, 0.08, this.pos.z - sn * 0.12 * side), g.world.zone === 'gate' ? 0xc9a48a : 0x8a8aa0, 4, 1.1, 0.35, 0.16, -0.6, 0.3);
+      }
+    }
 
     // ----- pose -----
     locomotion(this.base, this.phase, this.speed, this.time, { weaponArm: true, wristR: 1.9 });
@@ -211,6 +217,16 @@ export class Player {
     const coat = this.rig.extras.coat;
     const flap = (this.action && (this.action.name === 'dodge' || this.action.name === 'step')) ? 1.1 : this.speed * 0.55;
     coat.rotation.x += ((0.05 + flap + Math.sin(this.time * 9) * 0.04 * this.speed) - coat.rotation.x) * (1 - Math.exp(-dt * 10));
+    // scarf tails stream behind with speed, flutter at idle
+    const sc = this.rig.extras.scarf;
+    if (sc) {
+      const wind = Math.min(1.4, 0.35 + this.speed * 0.9 + (this.action && ACT[this.action.name].iframes ? 0.6 : 0) + (this.grounded ? 0 : 0.5));
+      sc.forEach((pv, i) => {
+        const tx = wind + Math.sin(this.time * (7 + i * 2.3) + i) * (0.08 + this.speed * 0.12);
+        pv.rotation.x += (tx - pv.rotation.x) * (1 - Math.exp(-dt * 8));
+        pv.rotation.z = Math.sin(this.time * 4.1 + i * 1.7) * 0.12;
+      });
+    }
     this.obj.rotation.y = this.yaw + (this.spinAngle || 0);
     this.shadow.position.set(this.pos.x, 0.02, this.pos.z);
     const lift = this.rig.body.position.y + this.pos.y;
@@ -563,6 +579,7 @@ export class Player {
   }
 }
 
+export const POSE_LIB = P;
 export function lerpAngle(a, b, t) {
   let d = ((b - a + PI) % (PI * 2) + PI * 2) % (PI * 2) - PI;
   return a + d * t;

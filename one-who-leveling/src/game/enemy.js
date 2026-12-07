@@ -31,6 +31,7 @@ POSES.double = POSES.slash; POSES.combo = POSES.slash; POSES.cleave = POSES.slas
 POSES.slam = { W: { body: [-0.2, 0, 0], spine: [-0.45, 0, 0], shR: [-3.0, 0, 0.3], elR: [-0.3, 0, 0], wrR: [BO, 0, 0], shL: [-3.0, 0, -0.3], elL: [-0.3, 0, 0], bodyY: 0.1 },
                S: { body: [0.55, 0, 0], spine: [0.65, 0, 0], shR: [-0.7, 0, 0.35], wrR: [BO + 0.4, 0, 0], shL: [-0.7, 0, -0.35], hipL: [-1.2, 0, 0], knL: [1.3, 0, 0], hipR: [0.6, 0, 0], knR: [1.2, 0, 0], bodyY: -0.45 } };
 
+export const ENEMY_POSES = POSES;
 let uid = 0;
 export class Enemy {
   constructor(game, type, pos, opts = {}) {

@@ -9,6 +9,10 @@ import { Player } from './player.js';
 import { Enemy } from './enemy.js';
 import { UI } from './ui.js';
 import { ITEMS, RARITY, SKILLS, ENEMIES } from './data.js';
+import { Cutscene } from './cutscene.js';
+import { NPC } from './npc.js';
+import { buildDorr, buildSeyra } from './models.js';
+import { introPages, wardenPages, ignarPages, altarPages, ignarDefeatPages, npcTalk } from './story.js';
 
 const PI = Math.PI;
 const SAVE_KEY = 'owl-save-v1';
@@ -35,6 +39,10 @@ export class Game {
     this.checkpoint = new THREE.Vector3(0, 0, 7);
     this.player.pos.set(0, 0, 7);
     this.clock = new THREE.Clock();
+    this.cutscene = new Cutscene(this);
+    this.spawnNPCs();
+    this.makeTargetRing();
+    this.talkBtn = document.querySelector('.act.talk');
     this.precompile();
   }
 
@@ -44,6 +52,45 @@ export class Game {
     this.vfx.slash({ pos: new THREE.Vector3(0, -50, 0), yaw: 0 }); this.vfx.ring(new THREE.Vector3(0, -50, 0), 0xffffff);
     this.R.renderer.compile(this.scene, this.camera);
     tmp.forEach((e) => e.remove());
+  }
+
+  spawnNPCs() {
+    // Paman Dorr dozes on a crate by the path; Seyra waits for her late party near the arch
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.7), toon(0x6a4a30));
+    crate.position.set(-5.35, 0.275, 8.5); this.world.root.add(crate);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.06, 0.75), toon(0x4a3220)); lid.position.set(-5.35, 0.56, 8.5); this.world.root.add(lid);
+    const anvil = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.3), toon(0x3a3e48)); anvil.position.set(-6.4, 0.18, 9.6); anvil.rotation.y = 0.4; this.world.root.add(anvil);
+    this.world.circles.push({ x: -5.35, z: 8.5, r: 0.7 }, { x: -6.4, z: 9.6, r: 0.4 }, { x: 5.4, z: 11, r: 0.45 });
+    this.npcs = [
+      new NPC(this, { id: 'dorr', name: 'Paman Dorr', title: 'Tukang Tempa', color: '#ffd08a', build: buildDorr, pos: [-5.35, 8.5], yaw: PI / 2, pose: 'sit', tagY: 2.05 }),
+      new NPC(this, { id: 'seyra', name: 'Seyra Valen', title: 'Hunter Rank A', color: '#bfe6ff', build: buildSeyra, pos: [5.4, 11], yaw: -PI / 2 - 0.35, pose: 'spear', tagY: 2.45 }),
+    ];
+  }
+  makeTargetRing() {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 32, 1, 0, PI * 1.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff4a5a).multiplyScalar(2), transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    m.rotation.x = -PI / 2; m.visible = false; m.renderOrder = 2;
+    this.scene.add(m); this.targetRing = m;
+  }
+  updateTargetRing(dt) {
+    const P = this.player, R = this.targetRing;
+    const t = this.bossTarget && !this.bossTarget.dead ? this.bossTarget : this.findTarget(P.pos, P.yaw, 7);
+    R.visible = !!t && !t.dead;
+    if (!R.visible) return;
+    const s = (t.radius || 0.5) * 1.5;
+    R.position.set(t.pos.x, 0.05, t.pos.z); R.scale.setScalar(s); R.rotation.z += dt * 2.2;
+    R.material.color.setRGB(t.state === 'groggy' ? 2.4 : 2, t.state === 'groggy' ? 1.8 : 0.3, 0.35);
+  }
+  updateNPCs(dt) {
+    const P = this.player;
+    let near = null, nd = 2.8;
+    for (const n of this.npcs) { n.update(dt, P.pos); const d = n.dist(P.pos); if (d < nd) { nd = d; near = n; } }
+    if (near && this.enemies.some((e) => !e.dead && e.pos.distanceTo(P.pos) < 7)) near = null;
+    this.nearNPC = near;
+    if (this.talkBtn && this.talkBtn.classList.contains('hidden') === !!near) this.talkBtn.classList.toggle('hidden', !near);
+    if (this.input.consume('talk') && near && !P.action) {
+      P.yaw = Math.atan2(near.pos.x - P.pos.x, near.pos.z - P.pos.z);
+      this.ui.dialog(npcTalk(this, near));
+    }
   }
 
   // ---------------- lifecycle ----------------
@@ -62,19 +109,10 @@ export class Game {
   }
 
   introStory() {
-    this.ui.dialog([
-      ['', 'Sepuluh tahun lalu, Menara Abyss menembus langit Velmora.', 'narr'],
-      ['', 'Mereka yang "terbangun" menerima System: Level, Job, dan Skill. Tapi setiap orang punya batas: Level Ceiling.', 'narr'],
-      ['', 'Rank F. Ceiling terendah. Itulah aku, porter yang membawa tas orang lain ke dalam dungeon.', 'narr'],
-      ['Mah Mate Viar', 'Obat Ibu butuh 3.000 Gold lagi… Lantai 1 seharusnya cukup aman untukku.'],
-      ['ORIGIN SYSTEM', '[ Origin System aktif. ]\n[ Level Ceiling: TIDAK DITEMUKAN. ]'],
-      ['Mah Mate Viar', '…Apa? Tidak ditemukan?'],
-      ['ORIGIN SYSTEM', '[ Quest Utama: "Gerbang Pertama". ]\n[ Kalahkan Gatekeeper Lantai 1. ]'],
-      ['Mah Mate Viar', 'Gatekeeper…? Party A-Rank saja butuh sepuluh orang untuk itu.'],
-      ['Mah Mate Viar', 'Tapi kalau System ini serius… mungkin aku tidak harus jadi porter selamanya.'],
-    ], () => {
+    this.cutscene.play(introPages(this), () => {
       this.ui.system('Tekan <b>⛨ PARRY</b> tepat saat serangan musuh mengenai: <b>PERFECT PARRY</b>.', '', 4200);
       setTimeout(() => this.ui.system('Kilat <b style="color:#ffd84a">kuning</b> = saat parry. Area <b style="color:#ff5566">merah</b> = DODGE!', '', 4200), 1600);
+      setTimeout(() => this.ui.system('Dekati <b>Paman Dorr</b> & <b>Seyra</b> lalu tekan <b>❝ BICARA</b>.', '', 3800), 3400);
     });
   }
 
@@ -87,7 +125,7 @@ export class Game {
     if (!this.paused && this.running) this.update(real);
     else this.updateCamera(real, true);
     this.ui.update(this.paused ? 0 : real);
-    this.R.render();
+    if (!this.cutscene.active) this.R.render();
   }
 
   update(real) {
@@ -105,6 +143,8 @@ export class Game {
     this.updateLoot(dt);
     this.vfx.update(dt);
     this.world.update(dt, this.player.pos);
+    this.updateNPCs(dt);
+    this.updateTargetRing(dt);
     this.director(dt);
     this.updateCamera(real, false);
     this.input.endFrame();
@@ -490,18 +530,14 @@ export class Game {
       this.stage = 'pit'; this.checkpoint.set(0, 0, 76);
       W.setGate('pitEntry', false);
       const first = !this.flags.wardenMet; this.flags.wardenMet = true;
-      const spawn = () => {
-        const b = new Enemy(this, 'warden', new THREE.Vector3(0, 0, 96), { alerted: true, yaw: PI });
-        this.enemies.push(b); this.bossTarget = b;
+      const b = new Enemy(this, 'warden', new THREE.Vector3(0, 0, 96), { alerted: true, yaw: PI, instant: !!first });
+      this.enemies.push(b); this.bossTarget = b;
+      const go = () => {
         sfx.roar(); this.shake(0.5, 1); setMusicMode('boss');
         this.ui.banner(b.name.toUpperCase(), `${b.D.title} · Lv.${b.level}`, 'red', 2400);
         this.updateQuest();
       };
-      if (first) this.ui.dialog([
-        ['Gorrath', '…Bau porter. Kau tersesat, bocah?', 'boss'],
-        ['Mah Mate Viar', 'Level 7… dan aku masih segini. Oke. Jangan kena serangan yang besar.'],
-        ['ORIGIN SYSTEM', '[ Analisis: serangan berputar (MERAH) tidak bisa di-parry. ]\n[ Hantaman biasa bisa di-PARRY. Hancurkan posture-nya. ]'],
-      ], spawn); else spawn();
+      if (first) this.cutscene.play(wardenPages(this, b), go); else go();
     }
     // boss room
     if (this.stage === 'pitClear' && P.pos.z > 116) {
@@ -509,22 +545,14 @@ export class Game {
       W.setGate('arenaEntry', false);
       const first = !this.flags.ignarMet; this.flags.ignarMet = true;
       const hasOath = P.inv.some((s) => s.id === 'oath_rogan');
-      const spawn = () => {
-        const b = new Enemy(this, 'ignar', new THREE.Vector3(0, 0, 140), { alerted: true, yaw: PI });
-        this.enemies.push(b); this.bossTarget = b;
+      const b = new Enemy(this, 'ignar', new THREE.Vector3(0, 0, 140), { alerted: true, yaw: PI, instant: !!first });
+      this.enemies.push(b); this.bossTarget = b;
+      const go = () => {
         sfx.roar(); this.shake(0.7, 1.4); setMusicMode('boss');
         this.ui.banner('IGNAR', `${b.D.title} · Lv.${b.level}`, 'red', 2600);
         this.updateQuest();
       };
-      if (first) this.ui.dialog([
-        ['', 'Udara mendadak panas. Rune merah di lantai menyala satu per satu.', 'narr'],
-        ['Ignar', 'Sudah sepuluh tahun tidak ada yang sampai ke gerbang ini sendirian.', 'boss'],
-        ['Ignar', 'Mata itu… biru yang sama. Kau anak Rogan?', 'boss'],
-        ...(hasOath ? [['Ignar', 'Dan kau membawa sumpahnya yang patah. Bagus. Tunjukkan bahwa pedang itu tidak salah memilih tuan.', 'boss']] : []),
-        ['Mah Mate Viar', '…Kau kenal Ayahku?'],
-        ['Ignar', 'Kalahkan aku, dan Menara akan menjawab sendiri. Tapi mati di sini, dan kau hanya jadi abu.', 'boss'],
-        ['Mah Mate Viar', 'Level 12 lawan level ' + P.stats.level + '. Angka tidak menentukan pemenang.', 'shout'],
-      ], spawn); else spawn();
+      if (first) this.cutscene.play(ignarPages(this, b, hasOath), go); else go();
     }
     // ambience: occasional dust/embers near player
     if (Math.random() < dt * 6) this.vfx.embers(new THREE.Vector3(P.pos.x + rand(-8, 8), 0.3, P.pos.z + rand(-8, 8)), this.world.emberColor || 0x57c7ff, 1, 0.5, 0.4, 0.12, 3);
@@ -571,13 +599,7 @@ export class Game {
   }
   altarEvent() {
     this.flags.altarDone = true;
-    this.ui.dialog([
-      ['', 'Di atas altar, sebuah pedang patah tertancap di batu. Cahaya merah muda berdenyut dari retakannya.', 'narr'],
-      ['Mah Mate Viar', 'Lambang ini… lambang keluarga Viar?'],
-      ['Mah Mate Viar', 'Ini pedang Ayah. Oath of Rogan. Kenapa bisa ada di Lantai 1…?'],
-      ['ORIGIN SYSTEM', '[ Hidden Quest selesai: "Warisan yang Terkubur". ]\n[ Item Origin terdeteksi. ]'],
-      ['ORIGIN SYSTEM', '[ Fungsi baru terbuka: SKILL FUSION (terkunci). ]\n[ Syarat: Fragment of Origin + 2 skill mastery maksimum. ]'],
-    ], () => {
+    this.cutscene.play(altarPages(this), () => {
       this.flags.originSeen = true;
       this.addItem('oath_rogan'); this.addItem('frag_origin');
       this.player.stats.gold += 300; this.ui.damageNumber(this.player.pos, 2, '+300 G', 'gold');
@@ -601,12 +623,12 @@ export class Game {
       this.stage = 'cleared';
       this.ui.banner('FLOOR 1 CLEARED', 'Gerbang Pertama telah terbuka', 'gold', 3200);
       this.world.bossDoor.seam.material = glow(0x57c7ff, 3);
-      setTimeout(() => this.ui.dialog([
-        ['Ignar', '…Hah. Dia juga bertarung seperti itu. Membaca setiap ayunan sebelum datang.', 'boss'],
-        ['Ignar', 'Rogan masih hidup, nak. Di atas. Jauh di atas. Para Warden tidak ingin kau tahu.', 'boss'],
-        ['ORIGIN SYSTEM', '[ Quest Utama selesai: "Gerbang Pertama". ]\n[ Lantai 2 terbuka. ]'],
-        ...(this.stats.perfectParries >= 25 ? [['ORIGIN SYSTEM', '[ Kondisi Hidden Job "Mirror Blade" 1/3 tercatat. ]']] : []),
-      ], () => this.showResults()), 1800);
+      this.flags.floor1Cleared = true;
+      const where = b.pos.clone().setY(0);
+      setTimeout(() => this.cutscene.play(ignarDefeatPages(this, where), () => {
+        if (this.stats.perfectParries >= 25) this.ui.dialog([['ORIGIN SYSTEM', '[ Kondisi Hidden Job "Mirror Blade" 1/3 tercatat. ]']], () => this.showResults());
+        else this.showResults();
+      }), 1800);
     }
     this.updateQuest();
   }
@@ -629,7 +651,7 @@ export class Game {
         <tr><td>Mati</td><td>${s.deaths}</td></tr>
         <tr><td>Level akhir</td><td>${this.player.stats.level}</td></tr>
       </table>
-      <div class="st-note">Hari 1 selesai. Lantai 2, job lain, kota hub & Skill Fusion menyusul.</div>
+      <div class="st-note">Chapter 1 selesai. Lantai 2, job lain, kota hub & Skill Fusion menyusul.</div>
       <button class="sys-btn" data-do="restart">MAIN LAGI</button>
     </div>`);
   }
@@ -637,7 +659,7 @@ export class Game {
   // ---------------- save / load ----------------
   save() {
     const P = this.player;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, stats: P.stats, inv: P.inv, equip: P.equip, flags: { originSeen: !!this.flags.originSeen, bladeReader: !!this.flags.bladeReader } })); } catch (_) {}
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, stats: P.stats, inv: P.inv, equip: P.equip, flags: { originSeen: !!this.flags.originSeen, bladeReader: !!this.flags.bladeReader, floor1Cleared: !!this.flags.floor1Cleared } })); } catch (_) {}
   }
   load() {
     try {

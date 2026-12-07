@@ -97,7 +97,7 @@ export class Input {
   onKey(e, down) {
     if (!this.enabled) return;
     const k = e.key.toLowerCase();
-    const map = { j: 'attack', k: 'dodge', ' ': 'jump', l: 'parry', u: 'skill0', i: 'skill1', o: 'skill2', p: 'skill3', h: 'potion', 1: 'skill0', 2: 'skill1', 3: 'skill2', 4: 'skill3' };
+    const map = { f: 'talk', j: 'attack', k: 'dodge', ' ': 'jump', l: 'parry', u: 'skill0', i: 'skill1', o: 'skill2', p: 'skill3', h: 'potion', 1: 'skill0', 2: 'skill1', 3: 'skill2', 4: 'skill3' };
     if (map[k]) {
       e.preventDefault();
       if (down && !this.keys.has(k)) { this.queue.push(map[k]); this.held.add(map[k]); }

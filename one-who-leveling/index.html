@@ -8,6 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#04060c" />
   <title>One Who Leveling</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" />
   <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
@@ -58,6 +60,7 @@
       <button class="act skill" data-act="skill1" data-slot="1"><span class="ic"></span><i class="cd"></i><em class="cdt"></em></button>
       <button class="act skill" data-act="skill2" data-slot="2"><span class="ic"></span><i class="cd"></i><em class="cdt"></em></button>
       <button class="act skill" data-act="skill3" data-slot="3"><span class="ic"></span><i class="cd"></i><em class="cdt"></em></button>
+      <button class="act talk hidden" data-act="talk"><span>❝</span><small>BICARA</small></button>
       <button class="act potion" data-act="potion"><span>✚</span><em id="potion-n">3</em><i class="cd"></i></button>
     </div>
 
@@ -86,6 +89,9 @@
     </div>
   </div>
 
+  <!-- Manhwa cutscene -->
+  <div id="comic" class="hidden"></div>
+
   <!-- Title screen -->
   <div id="title">
     <div class="title-bg"></div>
@@ -104,7 +110,7 @@
           </select>
         </label>
       </div>
-      <div class="title-foot">v0.1 · Lantai 1: Hall of Gloom</div>
+      <div class="title-foot">v0.2 · Lantai 1: Hall of Gloom</div>
     </div>
   </div>
 

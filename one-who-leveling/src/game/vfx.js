@@ -143,6 +143,15 @@ export class VFX {
     this.time = 0;
   }
   add(fx) { this.list.push(fx); return fx; }
+  /** drop short-lived effects and impact lights (used before cutscene shots, which freeze time) */
+  clearTransient() {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const fx = this.list[i]; if (fx.dur > 5) continue;
+      if (fx.obj) { this.scene.remove(fx.obj); fx.dispose?.(); }
+      this.list.splice(i, 1);
+    }
+    for (const L of this.lights) { L.t = 0; L.l.intensity = 0; }
+  }
   update(dt) {
     this.time += dt;
     this.p.update(dt);

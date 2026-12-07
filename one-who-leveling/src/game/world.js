@@ -468,10 +468,9 @@ export class World {
       this.circles.push({ x, z, r: 0.35 });
     }
   }
-  updateAtmosphere(dt, playerPos, renderer) {
-    const z = this.zoneAt(playerPos);
-    if (z !== this.zone) { this.zone = z; this.game.onZoneChange?.(z); }
-    const T = ZONES[this.zone], A = this.atmo, k = 1 - Math.exp(-dt * 2.2);
+  updateAtmosphere(dt, playerPos, renderer, force) {
+    if (!force) { const z = this.zoneAt(playerPos); if (z !== this.zone) { this.zone = z; this.game.onZoneChange?.(z); } }
+    const T = ZONES[force || this.zone], A = this.atmo, k = force ? 1 : 1 - Math.exp(-dt * 2.2);
     const lc = (key) => { A.cur[key] = A.cur[key] || new THREE.Color(A[key]); A.cur[key].lerp(new THREE.Color(T[key]), k); return A.cur[key]; };
     const ln = (key) => (A[key] += (T[key] - A[key]) * k);
     const sc = this.scene;

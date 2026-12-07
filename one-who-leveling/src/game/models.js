@@ -166,7 +166,10 @@ export function buildViar() {
   const ol = 0.022;
   // hair: black with deep-blue sheen, swept spikes
   const hairMat = toon(0x0b0e18);
-  part(rig.head, sphere(0.145, 12, 10), hairMat, [0, 0.03, -0.015], [0, 0, 0], ol, [1.02, 0.95, 1.05]);
+  part(rig.head, sphere(0.145, 12, 10), hairMat, [0, 0.045, -0.04], [0, 0, 0], ol, [1.03, 0.93, 0.98]);
+  const browM = toon(0x0b0e18);
+  for (const x of [0.05, -0.05]) { const b = new THREE.Mesh(box(0.048, 0.012, 0.012), browM); b.position.set(x, 0.035, 0.124); b.rotation.z = x > 0 ? 0.22 : -0.22; rig.head.add(b); }
+  const mouth = new THREE.Mesh(box(0.035, 0.007, 0.008), toon(0x6a3a30)); mouth.position.set(0, -0.07, 0.122); rig.head.add(mouth);
   const spikes = [
     [0, 0.12, -0.08, -2.2, 0, 0, 0.06, 0.22], [0.08, 0.1, -0.06, -2.0, 0, -0.5, 0.05, 0.2], [-0.08, 0.1, -0.06, -2.0, 0, 0.5, 0.05, 0.2],
     [0.05, 0.12, 0.06, -0.9, 0, -0.3, 0.05, 0.17], [-0.05, 0.12, 0.07, -0.8, 0, 0.35, 0.05, 0.17], [0, 0.14, 0.02, -1.4, 0, 0, 0.055, 0.2],
@@ -176,9 +179,11 @@ export function buildViar() {
   for (const [x, y, z, rx, ry, rz, r, h] of spikes) part(rig.head, cone(r, h, 5), hairMat, [x, y, z], [rx, ry, rz], 0.012);
   // eyes (glow when System is active)
   const eyeMat = glow(0x7fe3ff, 2.6, { unique: true });
-  const eyeL = new THREE.Mesh(box(0.035, 0.014, 0.01), eyeMat); eyeL.position.set(0.05, 0.0, 0.128); rig.head.add(eyeL);
+  const eyeL = new THREE.Mesh(box(0.038, 0.016, 0.01), eyeMat); eyeL.position.set(0.05, 0.0, 0.126); rig.head.add(eyeL);
   const eyeR = eyeL.clone(); eyeR.position.x = -0.05; rig.head.add(eyeR);
   rig.extras.eyeMat = eyeMat;
+  const lash = toon(0x0a0c16);
+  for (const x of [0.05, -0.05]) { const l = new THREE.Mesh(box(0.05, 0.026, 0.008), lash); l.position.set(x, 0.002, 0.121); rig.head.add(l); }
   // long hunter coat: back + sides, open front, swings with motion
   const coatMat = toon(0x1d2438, { unique: true });
   coatMat.side = THREE.DoubleSide;
@@ -194,7 +199,24 @@ export function buildViar() {
   const t2 = t1.clone(); t2.position.x = -0.085; rig.spine.add(t2);
   // belt
   part(rig.hips, cyl(0.15, 0.15, 0.05, 12), toon(0x2b2116), [0, 0.07, 0], [0, 0, 0], 0.01, [1, 1, 0.8]);
-  // scarf tail
+  // porter's satchel: strap across the chest + worn bag on the left hip
+  const leather = toon(0x4a3524);
+  part(rig.spine, box(0.035, 0.5, 0.02), leather, [0.0, 0.3, 0.118], [0, 0, 0.62], 0.008);
+  part(rig.spine, box(0.035, 0.5, 0.02), leather, [0.0, 0.3, -0.118], [0, 0, -0.62], 0.008);
+  const bag = part(rig.hips, box(0.16, 0.15, 0.08), toon(0x5a4230), [0.17, -0.02, -0.06], [0, -0.4, 0.1], 0.012);
+  part(bag, box(0.17, 0.06, 0.09), leather, [0, 0.06, 0.005], [0, 0, 0], 0.008);
+  part(bag, box(0.025, 0.03, 0.01), toon(0xc9a24a), [0, 0.04, 0.05], [0, 0, 0], 0);
+  // scarf: neck wrap + two trailing tails that ride the wind
+  const scarfMat = toon(0x22314f, { unique: true }); scarfMat.side = THREE.DoubleSide;
+  part(rig.neck, new THREE.TorusGeometry(0.085, 0.035, 6, 14), scarfMat, [0, 0.0, 0], [Math.PI / 2, 0, 0], 0.012, [1, 1.1, 1.2]);
+  const tails = [];
+  for (const [x, len] of [[0.035, 0.42], [-0.04, 0.34]]) {
+    const pv = group(rig.neck, [x, 0.0, -0.09]);
+    const tail = part(pv, box(0.065, len, 0.012).translate(0, -len / 2, 0), scarfMat, [0, 0, 0], [0, 0, 0], 0.01);
+    const tip = new THREE.Mesh(box(0.066, 0.02, 0.014), glow(0x57c7ff, 1.6)); tip.position.y = -len; tail.add(tip);
+    pv.rotation.x = 0.35; tails.push(pv);
+  }
+  rig.extras.scarf = tails;
   // shoulder guard (right)
   part(rig.shR, sphere(0.075, 8, 6), toon(0x262f47), [-0.02, -0.02, 0], [0, 0, 0], 0.014, [1.1, 0.8, 1]);
   // sword
@@ -410,4 +432,111 @@ export function blobShadow(radius = 0.6) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.02; m.renderOrder = 1;
   return m;
+}
+
+// ------------------------------------------------------------------
+// NPCs
+// ------------------------------------------------------------------
+/** Paman Dorr: a lazy-looking smith at the foot of the Spire. (Secretly the strongest human alive.) */
+export function buildDorr() {
+  const rig = humanoid({
+    legU: 0.44, legL: 0.42, torso: 0.56, head: 0.14, shoulderW: 0.215, hipW: 0.105,
+    armU: 0.31, armL: 0.3, limbR: 0.056, bodyR: 0.175,
+    colors: { skin: 0xd6a07c, top: 0x6b5238, bottom: 0x2e2924, boots: 0x18120d, sleeve: 0x6b5238, forearm: 0xd6a07c, hand: 0xc99472 },
+  });
+  const ol = 0.024;
+  // messy grey-brown hair, red bandana, stubble, sleepy eyes
+  const hair = toon(0x6e665e);
+  part(rig.head, sphere(0.148, 12, 10), hair, [0, 0.045, -0.045], [0, 0, 0], ol, [1.04, 0.88, 0.97]);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    part(rig.head, cone(0.045, 0.13, 4), hair, [Math.sin(a) * 0.12, 0.06 + Math.random() * 0.04, Math.cos(a) * 0.1 - 0.03], [Math.cos(a) * 0.9 - 0.3, 0, -Math.sin(a) * 0.9], 0.01);
+  }
+  part(rig.head, cyl(0.152, 0.152, 0.05, 14, true), toon(0x9a2a24), [0, 0.07, -0.005], [-0.12, 0, 0], 0.01);
+  const knot = part(rig.head, box(0.06, 0.09, 0.03), toon(0x9a2a24), [0.0, 0.05, -0.16], [0.4, 0, 0.5], 0.008);
+  part(knot, box(0.04, 0.12, 0.012), toon(0x9a2a24), [0.03, -0.08, 0], [0, 0, -0.4], 0.006);
+  part(rig.head, new THREE.SphereGeometry(0.142, 12, 8, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.3), toon(0x8d6a52), [0, 0.0, 0.006], [0, 0, 0], 0);
+  const lid = toon(0x2a1d16);
+  for (const x of [0.052, -0.052]) { const e = new THREE.Mesh(box(0.045, 0.01, 0.01), lid); e.position.set(x, 0.0, 0.13); e.rotation.z = x > 0 ? -0.12 : 0.12; rig.head.add(e); }
+  // brows
+  for (const x of [0.055, -0.055]) { const b = new THREE.Mesh(box(0.05, 0.014, 0.012), hair); b.position.set(x, 0.035, 0.128); rig.head.add(b); }
+  // pipe with a glowing ember
+  const pipe = group(rig.head, [-0.04, -0.07, 0.12]);
+  part(pipe, cyl(0.008, 0.01, 0.14, 5), toon(0x2a1a10), [0, -0.01, 0.06], [Math.PI / 2 + 0.3, 0, 0], 0.005);
+  part(pipe, cyl(0.025, 0.02, 0.05, 6), toon(0x3a2416), [0, -0.035, 0.13], [0, 0, 0], 0.006);
+  const ember = new THREE.Mesh(sphere(0.018, 6, 5), glow(0xff7a2a, 3, { unique: true })); ember.position.set(0, -0.01, 0.13); pipe.add(ember);
+  rig.extras.ember = ember;
+  // leather apron
+  const apron = toon(0x3b2a1e);
+  part(rig.spine, box(0.27, 0.36, 0.02), apron, [0, 0.22, 0.15], [0.05, 0, 0], 0.01);
+  part(rig.hips, box(0.3, 0.4, 0.02), apron, [0, -0.17, 0.16], [0.06, 0, 0], 0.01);
+  part(rig.spine, box(0.02, 0.3, 0.02), apron, [0.08, 0.5, 0.07], [0.4, 0, 0], 0.006);
+  part(rig.spine, box(0.02, 0.3, 0.02), apron, [-0.08, 0.5, 0.07], [0.4, 0, 0], 0.006);
+  // rolled sleeves
+  for (const el of [rig.elL, rig.elR]) part(el, cyl(0.064, 0.064, 0.06, 8), toon(0x7a6046), [0, -0.02, 0], [0, 0, 0], 0.008);
+  // the wrapped blade on his back: plain cloth, a faint glint through the wrap
+  const back = group(rig.spine, [0.02, 0.3, -0.2]);
+  back.rotation.set(0.12, 0, 0.55);
+  part(back, cyl(0.05, 0.045, 1.25, 8), toon(0xb8a888), [0, 0, 0], [0, 0, 0], 0.012);
+  for (let i = 0; i < 6; i++) part(back, cyl(0.053, 0.053, 0.03, 8), toon(0x5a4834), [0, -0.5 + i * 0.2, 0], [0.15, 0, 0], 0);
+  part(back, cyl(0.022, 0.022, 0.25, 6), toon(0x1a1410), [0, 0.74, 0], [0, 0, 0], 0.006);
+  part(back, box(0.2, 0.035, 0.05), toon(0x2a2420), [0, 0.62, 0], [0, 0, 0], 0.006);
+  const glint = new THREE.Mesh(box(0.006, 0.5, 0.006), glow(0xffe6a0, 1.2, { unique: true })); glint.position.set(0.05, 0.1, 0); back.add(glint);
+  rig.extras.glint = glint;
+  rig.root.scale.setScalar(1.15);
+  return rig;
+}
+
+/** Seyra Valen: Rank-A spear prodigy. Silver hair, moon-blue accents. */
+export function buildSeyra() {
+  const rig = humanoid({
+    legU: 0.47, legL: 0.45, torso: 0.46, head: 0.13, shoulderW: 0.165, hipW: 0.088,
+    armU: 0.28, armL: 0.27, limbR: 0.041, bodyR: 0.122,
+    colors: { skin: 0xf6dccb, top: 0xe6ebf4, bottom: 0x242c48, boots: 0x161b2e, sleeve: 0x242c48, forearm: 0xcfd8e8, hand: 0x242c48 },
+  });
+  const ol = 0.02;
+  const hair = toon(0xdfe4ee), moon = glow(0x8fd8ff, 2.2);
+  part(rig.head, sphere(0.14, 12, 10), hair, [0, 0.045, -0.038], [0, 0, 0], ol, [1.04, 0.95, 0.98]);
+  const mouthS = new THREE.Mesh(box(0.028, 0.006, 0.008), toon(0xb0605a)); mouthS.position.set(0, -0.066, 0.118); rig.head.add(mouthS);
+  // bangs and side locks
+  for (const [x, rz, h] of [[0.06, -0.25, 0.14], [0.0, 0.05, 0.13], [-0.06, 0.3, 0.14]]) part(rig.head, cone(0.045, h, 4), hair, [x, 0.06, 0.11], [-2.6, 0, rz], 0.01);
+  for (const x of [0.125, -0.125]) part(rig.head, box(0.035, 0.24, 0.05), hair, [x, -0.08, 0.04], [0, 0, x > 0 ? -0.08 : 0.08], 0.01);
+  // high ponytail: three segments that sway
+  const pt = group(rig.head, [0, 0.11, -0.12]);
+  pt.rotation.x = 0.5;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 5, 10), moon); ring.rotation.x = Math.PI / 2; pt.add(ring);
+  const segs = []; let parent = pt;
+  for (const [r, len] of [[0.05, 0.2], [0.045, 0.2], [0.03, 0.18]]) {
+    const g = group(parent, parent === pt ? [0, 0, 0] : [0, -0.2, 0]);
+    part(g, capsule(r, len - r).translate(0, -len / 2, 0), hair, [0, 0, 0], [0, 0, 0], 0.01);
+    segs.push(g); parent = g;
+  }
+  rig.extras.tail = segs;
+  // eyes: sharp, moon blue
+  for (const x of [0.048, -0.048]) { const e = new THREE.Mesh(box(0.036, 0.013, 0.01), glow(0x5fa8e8, 1.0)); e.position.set(x, 0.0, 0.12);
+    const l = new THREE.Mesh(box(0.046, 0.022, 0.008), toon(0x1a2236)); l.position.set(x, 0.002, 0.116); l.rotation.z = e.rotation.z; rig.head.add(l); e.rotation.z = x > 0 ? 0.12 : -0.12; rig.head.add(e); }
+  // silver breastplate with moon trims, pauldrons, armored skirt
+  const plate = toon(0xcfd6e4);
+  part(rig.spine, capsule(0.128, 0.16), plate, [0, 0.3, 0.012], [0, 0, 0], ol, [1.1, 1, 0.8]);
+  const tr = new THREE.Mesh(box(0.012, 0.22, 0.012), moon); tr.position.set(0, 0.3, 0.115); rig.spine.add(tr);
+  for (const sh of [rig.shL, rig.shR]) part(sh, sphere(0.07, 8, 6), plate, [0, -0.01, 0], [0, 0, 0], 0.012, [1.25, 0.8, 1.1]);
+  const skirtMat = toon(0x2a3456, { unique: true }); skirtMat.side = THREE.DoubleSide;
+  part(rig.hips, new THREE.CylinderGeometry(0.15, 0.25, 0.3, 12, 1, true, 0.5, Math.PI * 2 - 1.0).translate(0, -0.12, 0), skirtMat, [0, 0, 0], [0, 0, 0], 0.01);
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.248, 0.008, 4, 20, Math.PI * 2 - 1.0), moon); hem.rotation.set(Math.PI / 2, 0, Math.PI / 2 + 0.5); hem.position.y = -0.27; rig.hips.add(hem);
+  // cape (short, one shoulder)
+  const capeMat = toon(0x1b2340, { unique: true }); capeMat.side = THREE.DoubleSide;
+  const cape = group(rig.spine, [0.02, 0.42, -0.1]);
+  part(cape, box(0.3, 0.55, 0.012).translate(0, -0.27, 0), capeMat, [0, 0, 0], [0.12, 0, 0.12], 0.01);
+  rig.extras.cape = cape;
+  // spear (moon glaive): shaft along +Y in the right hand
+  const spear = group(rig.wrR, [0, -0.02, 0.05]);
+  part(spear, cyl(0.017, 0.017, 2.0, 6), toon(0x2a3048), [0, 0.45, 0], [0, 0, 0], 0.008);
+  for (const y of [-0.5, 1.3]) part(spear, cyl(0.026, 0.026, 0.05, 6), toon(0xcfd6e4), [0, y, 0], [0, 0, 0], 0.006);
+  const head = part(spear, cone(0.055, 0.42, 4), toon(0xe8eef8), [0, 1.62, 0], [0, Math.PI / 4, 0], 0.008, [0.4, 1, 1]);
+  const edge = new THREE.Mesh(box(0.008, 0.36, 0.05), glow(0x8fd8ff, 2.6)); edge.position.set(0, 1.6, 0); spear.add(edge);
+  part(spear, new THREE.TorusGeometry(0.06, 0.012, 4, 12, Math.PI), toon(0xcfd6e4), [0, 1.38, 0], [0, 0, Math.PI], 0.006);
+  const tassel = part(spear, cone(0.03, 0.16, 5), toon(0x6fb8ff), [0, 1.3, 0.0], [Math.PI, 0, 0], 0.006);
+  rig.extras.spear = spear;
+  rig.root.scale.setScalar(1.08);
+  return rig;
 }
