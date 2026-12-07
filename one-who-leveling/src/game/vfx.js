@@ -266,7 +266,7 @@ export class VFX {
     } });
   }
   /** giant glowing sword falling from the sky (Azure Sky Splitter) */
-  skyBlade(pos, color = 0x6fd4ff, dur = 0.5) {
+  skyBlade(pos, color = 0x6fd4ff, dur = 0.5, scale = 1) {
     const g = new THREE.Group();
     const bladeM = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.4), transparent: true, blending: ADD, depthWrite: false, toneMapped: false });
     const coreM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffffff).multiplyScalar(2.5), transparent: true, blending: ADD, depthWrite: false, toneMapped: false });
@@ -275,11 +275,11 @@ export class VFX {
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.99, 2.2, 4), bladeM); tip.rotation.set(Math.PI, Math.PI / 4, 0); tip.scale.z = 0.18; tip.position.y = -5.6;
     const guard = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.5, 0.5), bladeM); guard.position.y = 4.6;
     g.add(blade, core, tip, guard);
-    g.position.set(pos.x, 22, pos.z);
+    g.position.set(pos.x, 22 * scale, pos.z); g.scale.setScalar(scale);
     this.scene.add(g);
     return this.add({ obj: g, t: 0, dur: dur + 0.5, dispose: () => { bladeM.dispose(); coreM.dispose(); }, update: (f) => {
       const k = Math.min(1, f.t / dur);
-      g.position.y = 22 - (22 - 5.8) * (k * k);
+      g.position.y = (22 - (22 - 5.8) * (k * k)) * scale;
       const fade = f.t > dur ? 1 - (f.t - dur) / 0.5 : 1;
       bladeM.opacity = fade; coreM.opacity = fade;
     } });

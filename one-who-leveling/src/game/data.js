@@ -40,16 +40,21 @@ export const SKILLS = {
     { id: 'step', name: 'Shadow Step', short: 'SHADOW\nSTEP', lv: 2, mp: 15, cd: 6, mult: 2.6, desc: 'Menembus barisan musuh secepat kilat. Kebal saat melesat.', ready: true },
     { id: 'whirl', name: 'Whirlwind Edge', short: 'WHIRL\nWIND', lv: 3, mp: 22, cd: 9, mult: 0.9, desc: 'Badai pedang berputar: 6 hit area di sekeliling.', ready: true },
     { id: 'sky', name: 'Azure Sky Splitter', short: 'SKY\nSPLIT', lv: 5, mp: 40, cd: 22, mult: 7.5, desc: 'ULTIMATE. Melompat ke langit dan menghantamkan pilar pedang raksasa.', ready: true },
-    { id: 'riposte', name: 'Riposte Mastery', lv: 8, passive: true, desc: 'Pasif: Counter setelah perfect parry +50% damage.' },
-    { id: 'thousand', name: 'Thousand Cuts', lv: 10, desc: 'Puluhan tebasan dalam satu tarikan napas.' },
-    { id: 'rising', name: 'Rising Fang', lv: 12, desc: 'Tebasan ke atas yang melempar musuh ke udara.' },
-    { id: 'domain', name: 'Blade Domain', lv: 15, desc: 'Medan pedang melayang yang mengitari Viar.' },
-    { id: 'severance', name: 'Severance', lv: 20, desc: 'Tebasan yang membelah ruang itu sendiri.' },
-    { id: 'zenith', name: 'Final Edge: Zenith', lv: 30, desc: 'Pamungkas. Satu tebasan dari langit.' },
+    { id: 'riposte', name: 'Riposte Mastery', lv: 4, passive: true, desc: 'PASIF. Counter setelah perfect parry +50% damage. Mastery naik setiap perfect parry.' },
+    { id: 'thousand', name: 'Thousand Cuts', short: 'THOUSAND\nCUTS', lv: 6, mp: 28, cd: 12, mult: 0.34, fin: 2.4, desc: 'Puluhan tebasan dalam satu tarikan napas, ditutup tebasan pamungkas. Super armor.', ready: true },
+    { id: 'rising', name: 'Rising Fang', short: 'RISING\nFANG', lv: 7, mp: 18, cd: 7, mult: 2.1, desc: 'Taring biru yang melempar semua musuh di depan ke udara. Viar ikut melompat: lanjutkan kombo udara.', ready: true },
+    { id: 'domain', name: 'Blade Domain', short: 'BLADE\nDOMAIN', lv: 9, mp: 35, cd: 22, mult: 0.5, dur: 9, desc: 'Enam pedang roh mengitari Viar selama 9 detik dan menebas musuh di dekatnya secara otomatis.', ready: true },
+    { id: 'severance', name: 'Severance', short: 'SEVER', lv: 11, mp: 30, cd: 14, mult: 4.6, desc: 'Iaido. Satu garis tebasan yang membelah ruang sejauh 14 m; sesaat kemudian ruang itu pecah. Damage posture besar.', ready: true },
+    { id: 'zenith', name: 'Final Edge: Zenith', short: 'ZENITH', lv: 14, mp: 60, cd: 40, mult: 13, desc: 'PAMUNGKAS. Dunia kehilangan warna; satu pedang dari puncak langit jatuh ke medan perang.', ready: true },
   ],
+  // Skill Fusion (Origin System only). Two skills at MAX mastery + 1 Fragment of Origin.
   fusion: [
-    { id: 'f_tempest', name: '??? (Crescent + Whirlwind)', desc: '[Origin] Kombinasi tersembunyi. Membutuhkan Fragment of Origin.' },
-    { id: 'f_star', name: '??? (Shadow Step + Sky Splitter)', desc: '[Origin] Kombinasi tersembunyi. Membutuhkan Fragment of Origin.' },
+    { id: 'tempest', name: 'Crescent Tempest', short: 'CRESC.\nTEMPEST', from: ['crescent', 'whirl'], mp: 45, cd: 18, mult: 1.6, fusion: true, ready: true, lv: 1,
+      desc: '[FUSION] Badai berputar yang menyedot musuh, lalu memuntahkan 18 bulan sabit ke segala arah.' },
+    { id: 'falling', name: 'Falling Star Step', short: 'FALLING\nSTAR', from: ['step', 'sky'], mp: 50, cd: 24, mult: 3.0, fusion: true, ready: true, lv: 1,
+      desc: '[FUSION] Viar melesat ke langit lalu menukik tiga kali seperti meteor ke musuh berbeda. Kebal sepanjang skill.' },
+    { id: 'mirrorsev', name: 'Mirror Severance', from: ['riposte', 'severance'], passive: true, fusion: true, mult: 3.4, lv: 1,
+      desc: '[FUSION · PASIF] Setiap perfect parry memotong ruang ke arah penyerang secara otomatis, gratis.' },
   ],
 };
 
@@ -97,3 +102,13 @@ export const ENEMIES = {
 };
 
 export function expToNext(level) { return Math.round(60 * Math.pow(level, 1.55)); }
+
+export const SKILL_BY_ID = Object.fromEntries([...SKILLS.swordsman, ...SKILLS.fusion].map((k) => [k.id, k]));
+// mastery: uses needed for ★2..★5 (★5 = MAX)
+export const MASTERY = [0, 3, 7, 12, 18];
+export const masteryLevel = (uses = 0) => { let l = 1; for (let i = 1; i < MASTERY.length; i++) if (uses >= MASTERY[i]) l = i + 1; return l; };
+export const JOBS = {
+  Swordsman: { name: 'Swordsman' },
+  'Mirror Blade': { name: 'Mirror Blade', hidden: true, stats: { SEN: 10, AGI: 5 }, parry: 0.06,
+    desc: 'Hidden Job. Jendela parry +60 ms. Perfect parry memantulkan 150% damage serangan dan memanggil bayangan cermin yang ikut menebas.' },
+};

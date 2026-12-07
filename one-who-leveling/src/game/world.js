@@ -26,6 +26,8 @@ export const ZONES = {
   secret: { name: 'Makam Sumpah', bg: 0x0c0512, fog: 0x2a0f30, fogD: 0.03, sky: 0xd49aff, ground: 0x1a0a20, hemiI: 1.6, sun: 0xff9ae0, sunI: 1.3, pl: 0xff8ae0, plI: 9, exp: 1.3, ember: 0xff7dd8, floor: 0xd9b2ea, wall: 0xc4a2d6, outdoor: 0 },
   pit:    { name: 'Chain Pit', bg: 0x0c0804, fog: 0x2e1e0a, fogD: 0.026, sky: 0xe6b678, ground: 0x1c1208, hemiI: 1.6, sun: 0xffc080, sunI: 1.5, pl: 0xffc890, plI: 8, exp: 1.3, ember: 0xffa024, floor: 0xd9b48a, wall: 0xc9a07a, outdoor: 0 },
   arena:  { name: 'Takhta Gatekeeper', bg: 0x0b0205, fog: 0x2c0609, fogD: 0.018, sky: 0xff8a7a, ground: 0x2a0a10, hemiI: 2.1, sun: 0xffa080, sunI: 1.8, pl: 0xffb0a0, plI: 9, exp: 1.35, ember: 0xff4a20, floor: 0xe0a8a8, wall: 0xc89090, outdoor: 0, pitch: 0.5 },
+  // Trial of Echoes: the arena replayed as a cold, mirrored memory (teal + violet)
+  echo:   { name: 'Trial of Echoes', bg: 0x06121c, fog: 0x12384a, fogD: 0.014, sky: 0xb8f4ff, ground: 0x2a1640, hemiI: 2.7, sun: 0xd4bcff, sunI: 2.3, pl: 0xb8f8ff, plI: 11, exp: 1.45, ember: 0x9ff0ff, floor: 0xa8d8e0, wall: 0x9aa6c8, outdoor: 0, pitch: 0.5 },
 };
 const ROOM_ZONE = { entrance: 'gate', c1: 'hall', hall: 'hall', secretC: 'secret', secret: 'secret', c2: 'pit', pit: 'pit', c3: 'arena', arena: 'arena' };
 const ROOM_WALL_H = { entrance: 1.1 };
@@ -469,7 +471,7 @@ export class World {
     }
   }
   updateAtmosphere(dt, playerPos, renderer, force) {
-    if (!force) { const z = this.zoneAt(playerPos); if (z !== this.zone) { this.zone = z; this.game.onZoneChange?.(z); } }
+    if (!force) { const z = this.zoneOverride || this.zoneAt(playerPos); if (z !== this.zone) { this.zone = z; this.game.onZoneChange?.(z); } }
     const T = ZONES[force || this.zone], A = this.atmo, k = force ? 1 : 1 - Math.exp(-dt * 2.2);
     const lc = (key) => { A.cur[key] = A.cur[key] || new THREE.Color(A[key]); A.cur[key].lerp(new THREE.Color(T[key]), k); return A.cur[key]; };
     const ln = (key) => (A[key] += (T[key] - A[key]) * k);

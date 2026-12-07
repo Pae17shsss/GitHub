@@ -8,11 +8,12 @@ import { World, ZONES } from './world.js';
 import { Player } from './player.js';
 import { Enemy } from './enemy.js';
 import { UI } from './ui.js';
-import { ITEMS, RARITY, SKILLS, ENEMIES } from './data.js';
+import { ITEMS, RARITY, SKILLS, ENEMIES, SKILL_BY_ID, JOBS, expToNext } from './data.js';
+import { SkillFX } from './skills.js';
 import { Cutscene } from './cutscene.js';
 import { NPC } from './npc.js';
 import { buildDorr, buildSeyra } from './models.js';
-import { introPages, wardenPages, ignarPages, altarPages, ignarDefeatPages, npcTalk } from './story.js';
+import { introPages, wardenPages, ignarPages, altarPages, ignarDefeatPages, npcTalk, mirrorJobPages, fusionPages } from './story.js';
 
 const PI = Math.PI;
 const SAVE_KEY = 'owl-save-v1';
@@ -40,9 +41,13 @@ export class Game {
     this.player.pos.set(0, 0, 7);
     this.clock = new THREE.Clock();
     this.cutscene = new Cutscene(this);
+    this.skillfx = new SkillFX(this);
+    this.mirrorStreak = 0; this.trial = null;
+    this.portals = [];
     this.spawnNPCs();
     this.makeTargetRing();
     this.talkBtn = document.querySelector('.act.talk');
+    this.talkLabel = this.talkBtn?.querySelector('small');
     this.precompile();
   }
 
@@ -84,12 +89,23 @@ export class Game {
     const P = this.player;
     let near = null, nd = 2.8;
     for (const n of this.npcs) { n.update(dt, P.pos); const d = n.dist(P.pos); if (d < nd) { nd = d; near = n; } }
-    if (near && this.enemies.some((e) => !e.dead && e.pos.distanceTo(P.pos) < 7)) near = null;
+    let portal = null;
+    for (const p of this.portals) { p.update(dt); if (p.mesh.visible && !this.trial && Math.hypot(P.pos.x - p.pos.x, P.pos.z - p.pos.z) < 3.2) portal = p; }
+    if (portal) near = null;
+    const busy = this.enemies.some((e) => !e.dead && e.pos.distanceTo(P.pos) < 7);
+    if (busy) { near = null; portal = null; }
     this.nearNPC = near;
-    if (this.talkBtn && this.talkBtn.classList.contains('hidden') === !!near) this.talkBtn.classList.toggle('hidden', !near);
-    if (this.input.consume('talk') && near && !P.action) {
-      P.yaw = Math.atan2(near.pos.x - P.pos.x, near.pos.z - P.pos.z);
-      this.ui.dialog(npcTalk(this, near));
+    const show = !!(near || portal);
+    if (this.talkBtn && this.talkBtn.classList.contains('hidden') === show) this.talkBtn.classList.toggle('hidden', !show);
+    const label = portal ? 'MASUK' : 'BICARA';
+    if (this.talkLabel && this.talkLabel.textContent !== label) this.talkLabel.textContent = label;
+    if (this.input.consume('talk') && !P.action) {
+      if (portal) {
+        this.ui.dialog([['ORIGIN SYSTEM', `[ TRIAL OF ECHOES ]\nGema para monster Lantai 1 dipanggil kembali, makin kuat tiap gelombang. Setiap 5 gelombang: Fragment of Origin.\nRekor: gelombang ${this.flags.trialBest || 0}.`], ['', 'Masuk ke Trial…', 'narr']], () => this.startTrial());
+      } else if (near) {
+        P.yaw = Math.atan2(near.pos.x - P.pos.x, near.pos.z - P.pos.z);
+        this.ui.dialog(npcTalk(this, near));
+      }
     }
   }
 
@@ -140,6 +156,7 @@ export class Game {
     for (let i = this.enemies.length - 1; i >= 0; i--) if (this.enemies[i].update(dt) === false) this.enemies.splice(i, 1);
     this.updateProjectiles(dt);
     this.updateFireWaves(dt);
+    this.skillfx.update(dt);
     this.updateLoot(dt);
     this.vfx.update(dt);
     this.world.update(dt, this.player.pos);
@@ -190,6 +207,16 @@ export class Game {
   slowMo(scale, dur) { this.slowScale = scale; this.slowT = dur; }
   hitStop(t) { this.stopT = Math.max(this.stopT, t); }
   flash(a, color) { this.ui.flash(a, color); }
+  cutIn(sk, col) {
+    const hex = '#' + new THREE.Color(col).getHexString();
+    this.cutscene.cutIn({ title: sk.name.toUpperCase(), sub: sk.fusion ? 'SKILL FUSION' : 'FINAL EDGE', color: hex });
+    this.slowMo(0.12, 0.45);
+  }
+  setZenith(on) {
+    const el = document.getElementById('game'); if (!el) return;
+    el.classList.toggle('zenith', on);
+    clearTimeout(this._zenT); if (on) this._zenT = setTimeout(() => el.classList.remove('zenith'), 2500);
+  }
 
   // ---------------- combat ----------------
   findTarget(pos, yaw, range) {
@@ -235,7 +262,7 @@ export class Game {
     const counter = opts.counter || P.counterTimer > 0;
     const crit = Math.random() < P.critRate + (counter ? 0.35 : 0) + (e.state === 'groggy' ? 0.25 : 0);
     const groggy = e.state === 'groggy';
-    let dmg = P.atk * mult * lvF * defF * rand(0.92, 1.08) * (crit ? P.critDmg : 1) * (groggy ? 2.5 : 1) * (counter ? 1.5 : 1);
+    let dmg = P.atk * mult * lvF * defF * rand(0.92, 1.08) * (crit ? P.critDmg : 1) * (groggy ? 2.5 : 1) * (counter ? (P.knows('riposte') ? 2.0 : 1.5) : 1);
     dmg = Math.max(1, Math.round(dmg));
     e.takeDamage(dmg, opts);
     if (!e.dead) {
@@ -355,14 +382,15 @@ export class Game {
     this.stats.kills++;
     const P = this.player, D = e.D;
     const expMul = Math.min(1.5, Math.max(0.5, 1 + (e.level - P.stats.level) * 0.1));
-    const exp = Math.round(D.exp * expMul);
+    // echoes scale with their level so the Trial keeps leveling Viar toward the late skills
+    const exp = e.echo ? Math.round(expToNext(e.level) * (e.boss ? 0.45 : D.exp / 560)) : Math.round(D.exp * expMul);
     this.ui.damageNumber(e.pos, 2.6 * e.rig.root.scale.y, `+${exp} EXP`, 'exp');
     P.gainExp(exp);
     // gold coins
     const gold = Math.round(rand(D.gold[0], D.gold[1]));
     const coins = Math.min(e.boss ? 14 : 3, Math.ceil(gold / 4));
     for (let i = 0; i < coins; i++) this.dropGold(e.pos, Math.ceil(gold / coins));
-    for (const [id, ch] of D.drops) if (Math.random() < ch) this.dropItem(e.pos, id);
+    for (const [id, ch] of D.drops) if (Math.random() < ch * (e.echo ? (e.boss ? 0.35 : 0.5) : 1)) this.dropItem(e.pos, id);
     if (e === this.bossTarget) this.onBossKilled(e);
   }
   onEnemyBroken(e) {
@@ -381,6 +409,61 @@ export class Game {
       this.ui.system('[ Kondisi tersembunyi terpenuhi ]<br>Title <b class="r-origin">"Blade Reader"</b> didapat. SEN +5.', 'origin', 4200);
     }
     if (streak === 5) this.ui.banner('5× PERFECT', 'Parry beruntun', '', 1200);
+    // Hidden Job "Mirror Blade": 30 perfect parries in a row without taking a full hit
+    if (this.player.stats.job === 'Swordsman') {
+      const m = ++this.mirrorStreak;
+      if (m === 10 || m === 20) {
+        this.flags.mirrorStage = Math.max(this.flags.mirrorStage || 0, m / 10);
+        this.ui.system(`[ Kondisi tersembunyi ${m / 10}/3 ]<br><small>Pedangmu bergetar seperti permukaan cermin… (${m}/30)</small>`, 'origin', 3600);
+      }
+      if (m >= 30) { this.mirrorStreak = 0; setTimeout(() => this.mirrorJobChange(), 700); }
+    }
+  }
+  onMirrorBroken() {
+    if (this.mirrorStreak >= 10 && this.player.stats.job === 'Swordsman') this.ui.system(`[ Kondisi tersembunyi gagal ]<br><small>Rantai cermin pecah di ${this.mirrorStreak}/30.</small>`, 'warn', 2600);
+    this.mirrorStreak = 0;
+  }
+  mirrorJobChange() {
+    const P = this.player;
+    if (P.stats.job !== 'Swordsman') return;
+    // finish the fight beat first: freeze nearby foes in place while the page plays
+    this.cutscene.play(mirrorJobPages(this), () => {
+      P.stats.job = 'Mirror Blade'; P.stats.title = 'Mirror Blade'; this.flags.mirrorStage = 3;
+      P.recalc(); P.hp = P.maxHp; P.mp = P.maxMp;
+      sfx.levelUp();
+      this.vfx.pillar(P.pos.clone().setY(0), 0xe8f6ff, { radius: 1.4, height: 16, dur: 1.4 });
+      this.vfx.ring(P.pos.clone().setY(0), 0xffffff, { r0: 0.3, r1: 6, dur: 0.7 });
+      this.ui.banner('HIDDEN JOB', 'MIRROR BLADE', 'gold', 2600);
+      this.ui.system('Perfect parry kini <b>memantulkan damage</b> & memanggil <b>bayangan cermin</b>.', 'origin', 4000);
+      this.save();
+    });
+  }
+  onMasteryUp(id, m) {
+    const sk = SKILL_BY_ID[id];
+    this.ui.system(`Mastery <b>${sk.name}</b> naik: <span style="color:#ffd84a">${'★'.repeat(m)}</span>${m >= 5 ? ' <b>MAX</b>' : ''}`, m >= 5 ? 'origin' : '', 2400);
+    if (m >= 5) {
+      const f = SKILLS.fusion.find((x) => x.from.includes(id) && !this.player.stats.fused.includes(x.id));
+      if (f && this.flags.originSeen) setTimeout(() => this.ui.system(`◆ Bahan fusion siap: <b>${sk.name}</b> → <b class="r-origin">${f.name}</b>. Buka menu <b>SK</b>.`, 'origin', 3600), 900);
+    }
+  }
+  fuse(id) {
+    const P = this.player, f = SKILL_BY_ID[id];
+    if (!f || P.stats.fused.includes(id)) return;
+    const ok = f.from.every((k) => P.knows(k) && P.mastery(k) >= 5);
+    const frag = P.inv.find((x) => x.id === 'frag_origin');
+    if (!ok || !frag) { sfx.denied(); this.ui.system('Syarat fusion belum terpenuhi.', 'warn', 1600); return; }
+    frag.n--; if (frag.n <= 0) P.inv.splice(P.inv.indexOf(frag), 1);
+    P.stats.fused.push(id);
+    this.cutscene.play(fusionPages(this, f, f.from.map((k) => SKILL_BY_ID[k].name)), () => {
+      if (!f.passive) {
+        // slot it where its first ingredient sat (or the first empty slot)
+        const sl = P.stats.slots; let i = sl.indexOf(f.from[0]); if (i < 0) i = sl.indexOf(f.from[1]); if (i < 0) i = Math.max(0, sl.indexOf(null)); if (i < 0) i = 3;
+        sl[i] = id; P.refreshSkills();
+        this.ui.system(`<b class="r-origin">${f.name}</b> dipasang di slot ${i + 1}.`, 'origin', 3000);
+      } else this.ui.system(`Pasif <b class="r-origin">${f.name}</b> aktif.`, 'origin', 3000);
+      this.vfx.pillar(P.pos.clone().setY(0), 0xff7dd8, { radius: 1.3, height: 14, dur: 1.2 });
+      this.save();
+    });
   }
   onLevelUp(lv) {
     sfx.levelUp();
@@ -389,7 +472,11 @@ export class Game {
     this.vfx.pillar(p, 0xffd84a, { radius: 1.1, height: 12, dur: 1.1 });
     this.vfx.ring(p, 0xffd84a, { r0: 0.3, r1: 4, dur: 0.6 });
     this.vfx.burst(p.clone().setY(1), 0xffe9a0, 30, 5, 1, 0.3, -3);
-    for (const sk of SKILLS.swordsman) if (sk.lv === lv && sk.ready) setTimeout(() => this.ui.system(`Skill baru terbuka: <b>${sk.name}</b>`, '', 3000), 700);
+    let k = 0;
+    for (const sk of SKILLS.swordsman) if (sk.lv === lv) {
+      setTimeout(() => this.ui.system(sk.passive ? `Skill pasif terbuka: <b>${sk.name}</b>` : `Skill baru terbuka: <b>${sk.name}</b><br><small>Pasang lewat menu <b>SK</b> (4 slot).</small>`, '', 3400), 700 + k++ * 900);
+    }
+    this.ui.refreshSkillIcons();
   }
   onBossPhase2(b) {
     this.ui.banner('FASE 2', '"Kalau begitu… terbakarlah bersamaku!"', 'red', 2400);
@@ -398,6 +485,7 @@ export class Game {
   }
   onPlayerDeath() {
     this.stats.deaths++;
+    this.onMirrorBroken();
     setMusicMode('explore');
     this.ui.banner('KAMU MATI', '[ SYSTEM ] Kembali ke checkpoint…', 'red', 2600);
     setTimeout(() => this.respawn(), 2800);
@@ -409,6 +497,8 @@ export class Game {
     const alive = this.enemies.filter((e) => !e.dead);
     this.enemies = this.enemies.filter((e) => e.dead);
     this.tokens = 0; this.fireWaves.length = 0;
+    this.skillfx.clear(); this.setZenith(false);
+    if (this.stage === 'trial') { P.revive(this.checkpoint); this.endTrial(false); return; }
     if (this.stage === 'hall' && this.waves) { this.waves.queue.unshift(...alive.map((e) => e.type)); this.waves.spawnT = 2.5; }
     if (this.stage === 'pit') { this.stage = 'hallClear'; this.world.setGate('pitEntry', true); this.bossTarget = null; }
     if (this.stage === 'arena') { this.stage = 'pitClear'; this.world.setGate('arenaEntry', true); this.bossTarget = null; }
@@ -494,7 +584,10 @@ export class Game {
     else if (s === 'pit') this.ui.setQuest(main, [{ text: 'Kalahkan Gorrath, the Chain Warden' }]);
     else if (s === 'pitClear') this.ui.setQuest(main, [{ text: 'Chain Warden dikalahkan', done: true }, { text: 'Hadapi Gatekeeper' }]);
     else if (s === 'arena') this.ui.setQuest(main, [{ text: 'Kalahkan Ignar, the First Gatekeeper' }]);
-    else if (s === 'cleared') this.ui.setQuest(main, [{ text: 'Lantai 1 selesai!', done: true }]);
+    else if (s === 'cleared') this.ui.setQuest(main, [{ text: 'Lantai 1 selesai!', done: true }, { text: 'Portal <b>Trial of Echoes</b> terbuka' }]);
+    else if (s === 'trial') { const T = this.trial; this.ui.setQuest('[ TRIAL OF ECHOES ]', [{ text: `Gelombang ${T.wave}${T.boss ? ' · ECHO BOSS' : ''}` }, { text: `Sisa: ${T.queue.length + this.enemies.filter((e) => !e.dead).length} · Rekor ${this.flags.trialBest || 0}` }]); }
+    if (this.flags.floor1Cleared && s !== 'cleared' && s !== 'trial' && (s === 'intro' || s === 'entrance')) this.ui.el.quest.innerHTML += `<div style="color:#9ff0ff">◈ Portal Trial of Echoes ada di halaman menara</div>`;
+    if (this.player.stats.job === 'Swordsman' && (this.flags.mirrorStage || 0) > 0) this.ui.el.quest.innerHTML += `<div style="color:#e8f6ff">✧ [Hidden] Cermin ${this.flags.mirrorStage}/3 · Parry beruntun ${this.mirrorStreak}/30</div>`;
     if (this.flags.hiddenHint && !this.flags.secretOpen) this.ui.el.quest.innerHTML += `<div style="color:#e2ccff">✦ [Hidden] Dinding barat bereaksi…</div>`;
   }
   director(dt) {
@@ -517,6 +610,7 @@ export class Game {
       this.updateQuest();
     }
     if (this.stage === 'hall') this.runWaves(dt);
+    if (this.stage === 'trial') this.runTrial(dt);
     // hidden hint when near the cracked wall
     if (!this.flags.hiddenHint && W.breakables.length && P.pos.distanceTo(W.breakables[0].pos) < 9 && this.stage !== 'intro') {
       this.flags.hiddenHint = true;
@@ -610,6 +704,13 @@ export class Game {
   }
   onBossKilled(b) {
     this.bossTarget = null;
+    if (this.stage === 'trial') {
+      this.slowMo(0.25, 1); this.flash(0.4, '#dff8ff'); this.shake(0.5, 0.6);
+      this.vfx.pillar(b.pos.clone().setY(0), 0x9ff0ff, { radius: 2.2, height: 18, dur: 1.4 });
+      this.ui.banner('ECHO DIKALAHKAN', b.name, 'gold', 2200);
+      setMusicMode('combat');
+      return;
+    }
     this.slowMo(0.2, 1.4); this.flash(0.6, '#ffffff'); this.shake(0.6, 0.8);
     this.vfx.pillar(b.pos, b.type === 'ignar' ? 0xff5a2a : 0xffa024, { radius: 2.4, height: 20, dur: 1.6 });
     setMusicMode('explore');
@@ -625,9 +726,11 @@ export class Game {
       this.world.bossDoor.seam.material = glow(0x57c7ff, 3);
       this.flags.floor1Cleared = true;
       const where = b.pos.clone().setY(0);
+      const firstClear = !this.flags.ignarFrag; this.flags.ignarFrag = true;
       setTimeout(() => this.cutscene.play(ignarDefeatPages(this, where), () => {
-        if (this.stats.perfectParries >= 25) this.ui.dialog([['ORIGIN SYSTEM', '[ Kondisi Hidden Job "Mirror Blade" 1/3 tercatat. ]']], () => this.showResults());
-        else this.showResults();
+        if (firstClear) { this.addItem('frag_origin'); this.flags.originSeen = true; }
+        this.makePortal(0, 124);
+        this.showResults();
       }), 1800);
     }
     this.updateQuest();
@@ -651,15 +754,139 @@ export class Game {
         <tr><td>Mati</td><td>${s.deaths}</td></tr>
         <tr><td>Level akhir</td><td>${this.player.stats.level}</td></tr>
       </table>
-      <div class="st-note">Chapter 1 selesai. Lantai 2, job lain, kota hub & Skill Fusion menyusul.</div>
-      <button class="sys-btn" data-do="restart">MAIN LAGI</button>
+      <div class="st-note">Chapter 1 selesai. Portal <b>Trial of Echoes</b> terbuka: naikkan level, mastery skill & kumpulkan Fragment of Origin untuk <b>Skill Fusion</b>.</div>
+      <button class="sys-btn" data-do="trial">TRIAL OF ECHOES</button>
+      <button class="sys-btn ghost" data-do="continue">JELAJAH</button>
+      <button class="sys-btn ghost" data-do="restart">MAIN LAGI</button>
     </div>`);
+  }
+
+  // ---------------- Trial of Echoes (endless post-clear arena) ----------------
+  makePortal(x, z) {
+    if (this.portals.some((p) => Math.hypot(p.pos.x - x, p.pos.z - z) < 1)) return;
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.09, 8, 40), glow(0x9ff0ff, 2.4));
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.04, 6, 40), glow(0xc4a8ff, 2.2));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40), new THREE.MeshBasicMaterial({ color: 0x5fd8ff, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.18, 24), toon(0x1c2436));
+    for (const m of [ring, ring2, disc]) m.position.y = 1.55;
+    base.position.y = 0.09;
+    g.add(ring, ring2, disc, base); g.position.set(x, 0, z);
+    this.scene.add(g); this.world.circles.push({ x, z, r: 1.1 });
+    const pos = new THREE.Vector3(x, 0, z);
+    const P = this.player;
+    const p = { pos, mesh: g, t: 0, update: (dt) => {
+      p.t += dt; ring.rotation.z += dt * 0.8; ring2.rotation.z -= dt * 1.3;
+      g.rotation.y = Math.atan2(P.pos.x - x, P.pos.z - z);
+      disc.material.opacity = 0.26 + Math.sin(p.t * 3) * 0.08;
+      if (Math.random() < dt * 8) this.vfx.embers(pos.clone().setY(0.4), 0x9ff0ff, 1, 1.1, 1.4, 0.16, 1.2);
+    } };
+    this.portals.push(p);
+  }
+  startTrial() {
+    const P = this.player;
+    if (this.trial || P.dead) return;
+    if (this.enemies.some((e) => !e.dead && e.boss)) { this.ui.system('Selesaikan pertarungan ini dulu.', 'warn', 1600); return; }
+    for (const e of this.enemies) if (!e.dead) { e.releaseToken(); e.remove(); }
+    this.enemies = []; this.tokens = 0; this.fireWaves.length = 0; this.bossTarget = null;
+    P.action = null; P.spinAngle = 0; P.iframes = 0; this.skillfx.clear(); this.setZenith(false);
+    this.trial = { wave: 0, queue: [], spawnT: 2.2, gap: 0, boss: false, prevStage: this.stage, prevPos: P.pos.clone(), prevCheck: this.checkpoint.clone(), gates: { arenaEntry: this.world.gates.arenaEntry?.open } };
+    this.stage = 'trial';
+    P.pos.set(0, 0, 118); P.yaw = 0; P.vy = 0; P.pos.y = 0;
+    this.checkpoint.set(0, 0, 118);
+    this.world.setGate('arenaEntry', false);
+    this.world.zoneOverride = 'echo';
+    this.cam.yaw = PI;
+    this.maxTokens = 3;
+    this.flash(0.8, '#dff8ff'); sfx.origin();
+    this.ui.banner('TRIAL OF ECHOES', 'Gema Lantai 1 · Tanpa akhir', '', 2400);
+    setMusicMode('combat');
+    this.nextTrialWave();
+  }
+  nextTrialWave() {
+    const T = this.trial, L = this.player.stats.level;
+    T.wave++;
+    T.boss = T.wave % 5 === 0;
+    const lv = Math.max(1, L - 1 + Math.floor(T.wave / 3));
+    T.lv = lv;
+    T.queue = [];
+    if (T.boss) { const bt = T.wave % 10 === 0 ? 'ignar' : 'warden'; T.queue.push({ type: bt, lv: Math.max(lv + 2, ENEMIES[bt].level - 2) }); }
+    const n = T.boss ? 3 + Math.floor(T.wave / 5) : Math.min(16, 6 + T.wave * 2);
+    const pool = T.wave < 2 ? ['gloomling'] : T.wave < 4 ? ['gloomling', 'gloomling', 'grunt', 'hound'] : ['gloomling', 'grunt', 'grunt', 'hound', 'hound'];
+    for (let i = 0; i < n; i++) T.queue.push({ type: pool[Math.floor(Math.random() * pool.length)], lv });
+    T.spawnT = 1.4;
+    this.ui.system(`Gelombang <b>${T.wave}</b> · Gema Lv.${lv}${T.boss ? ' · <b style="color:#ff8a8a">ECHO BOSS</b>' : ''}`, 'warn', 2400);
+    this.updateQuest();
+  }
+  runTrial(dt) {
+    const T = this.trial, P = this.player;
+    const alive = this.enemies.filter((e) => !e.dead);
+    T.spawnT -= dt;
+    if (T.queue.length && T.spawnT <= 0 && alive.length < 10) {
+      const q = T.queue.shift(), D = ENEMIES[q.type];
+      const pos = D.boss ? new THREE.Vector3(0, 0, 140) : this.world.randomIn('arena', 3, P.pos, 6);
+      const e = new Enemy(this, q.type, pos, { alerted: true, level: q.lv, instant: D.boss, yaw: D.boss ? PI : undefined });
+      e.echo = true; e.name = 'Echo of ' + D.name.split(',')[0];
+      this.enemies.push(e);
+      if (D.boss) {
+        this.bossTarget = e; sfx.roar(); setMusicMode('boss'); this.shake(0.5, 1);
+        this.ui.banner(e.name.toUpperCase(), `ECHO · Lv.${e.level}`, 'red', 2200);
+        this.vfx.pillar(pos, 0x9ff0ff, { radius: 2, height: 16, dur: 1 });
+      }
+      T.spawnT = 0.35;
+      this.updateQuest();
+    }
+    if (!T.queue.length && !alive.length) {
+      T.gap += dt;
+      if (T.gap > 1.6) {
+        T.gap = 0;
+        this.flags.trialBest = Math.max(this.flags.trialBest || 0, T.wave);
+        const gold = 40 + T.wave * 25; P.stats.gold += gold;
+        this.ui.damageNumber(P.pos, 2.2, `+${gold} G`, 'gold');
+        P.hp = Math.min(P.maxHp, P.hp + P.maxHp * 0.25); P.mp = Math.min(P.maxMp, P.mp + P.maxMp * 0.4);
+        if (T.wave % 5 === 0) {
+          this.addItem('frag_origin'); this.addItem('potion', true); this.addItem('potion', true);
+          this.ui.banner(`GELOMBANG ${T.wave} SELESAI`, '◆ Fragment of Origin', 'gold', 2400);
+          this.save();
+        } else this.ui.banner(`GELOMBANG ${T.wave}`, 'Selesai · HP +25% · MP +40%', '', 1500);
+        this.nextTrialWave();
+      }
+    }
+    if (Math.random() < dt * 2) this.updateQuest();
+  }
+  endTrial(cleared) {
+    const T = this.trial; if (!T) return;
+    const P = this.player;
+    for (const e of this.enemies) if (!e.dead) { e.releaseToken(); e.remove(); }
+    this.enemies = this.enemies.filter((e) => e.dead);
+    this.tokens = 0; this.fireWaves.length = 0; this.bossTarget = null; this.skillfx.clear();
+    this.world.zoneOverride = null;
+    if (T.gates.arenaEntry) this.world.setGate('arenaEntry', true);
+    this.trial = null; this.stage = T.prevStage; this.maxTokens = 2;
+    P.pos.copy(T.prevPos); P.pos.y = 0; this.world.unstick(P.pos, P.radius); this.checkpoint.copy(T.prevCheck);
+    setMusicMode('explore');
+    const reached = cleared ? T.wave - 1 : T.wave - 1;
+    this.flags.trialBest = Math.max(this.flags.trialBest || 0, reached);
+    this.save(); this.updateQuest();
+    this.paused = true; this.resultsOpen = true; this.input.reset();
+    this.ui.results(`<div class="results">
+      <div class="big">TRIAL OF ECHOES</div>
+      <table>
+        <tr><td>Gelombang selesai</td><td>${reached}</td></tr>
+        <tr><td>Rekor</td><td>${this.flags.trialBest}</td></tr>
+        <tr><td>Level</td><td>${P.stats.level}</td></tr>
+        <tr><td>Fragment of Origin</td><td>${P.inv.find((x) => x.id === 'frag_origin')?.n || 0}</td></tr>
+      </table>
+      <div class="st-note">${cleared ? 'Kamu keluar dari Trial.' : 'Viar tumbang… gema memudar.'} Progres level, mastery & item tetap tersimpan.</div>
+      <button class="sys-btn" data-do="trial">MASUK LAGI</button>
+      <button class="sys-btn ghost" data-do="continue">JELAJAH</button>
+    </div>`, 'TRIAL SELESAI');
   }
 
   // ---------------- save / load ----------------
   save() {
     const P = this.player;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, stats: P.stats, inv: P.inv, equip: P.equip, flags: { originSeen: !!this.flags.originSeen, bladeReader: !!this.flags.bladeReader, floor1Cleared: !!this.flags.floor1Cleared } })); } catch (_) {}
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, stats: P.stats, inv: P.inv, equip: P.equip, flags: { originSeen: !!this.flags.originSeen, bladeReader: !!this.flags.bladeReader, floor1Cleared: !!this.flags.floor1Cleared, ignarFrag: !!this.flags.ignarFrag, trialBest: this.flags.trialBest || 0, mirrorStage: this.flags.mirrorStage || 0 } })); } catch (_) {}
   }
   load() {
     try {
@@ -667,7 +894,11 @@ export class Game {
       const P = this.player;
       Object.assign(P.stats, d.stats); P.inv = d.inv; P.equip = d.equip;
       Object.assign(this.flags, d.flags || {});
-      P.recalc(); P.hp = P.maxHp; P.mp = P.maxMp;
+      P.stats.mastery = P.stats.mastery || {}; P.stats.fused = P.stats.fused || [];
+      if (!Array.isArray(P.stats.slots)) P.stats.slots = ['crescent', 'step', 'whirl', 'sky'];
+      if (!JOBS[P.stats.job]) P.stats.job = 'Swordsman';
+      P.recalc(); P.refreshSkills(); P.hp = P.maxHp; P.mp = P.maxMp;
+      if (this.flags.floor1Cleared) this.makePortal(4.5, 4.5);
     } catch (_) {}
   }
   static hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (_) { return false; } }

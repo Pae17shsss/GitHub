@@ -155,18 +155,33 @@ Setiap **lantai** Menara berisi:
 | 2 | **Shadow Step** | 2 | Menembus musuh secepat kilat, menebas semua yang dilewati | ✅ Hari 1 |
 | 3 | **Whirlwind Edge** | 3 | Putaran badai pedang multi-hit | ✅ Hari 1 |
 | 4 | **Azure Sky Splitter** | 5 | Ultimate: melompat dan menghantam dengan pilar pedang raksasa | ✅ Hari 1 |
-| 5 | Riposte Mastery (pasif) | 8 | Counter setelah perfect parry +50% | Hari 3 |
-| 6 | Thousand Cuts | 10 | Puluhan tebasan dalam 1 detik | Hari 3 |
-| 7 | Rising Fang | 12 | Tebasan ke atas, melempar musuh ke udara | Hari 3 |
-| 8 | Blade Domain | 15 | Medan pedang melayang mengitari Viar | Hari 3 |
-| 9 | Severance | 20 | Tebasan yang membelah ruang | Hari 3 |
-| 10 | Final Edge: Zenith | 30 | Pamungkas: tebasan dari langit | Hari 3 |
+| 5 | Riposte Mastery (pasif) | 4 | Counter setelah perfect parry ×2.0 (sebelumnya ×1.5) | ✅ Hari 3 |
+| 6 | Thousand Cuts | 6 | Puluhan tebasan + tebasan pamungkas, super armor | ✅ Hari 3 |
+| 7 | Rising Fang | 7 | Tebasan ke atas, melempar musuh, Viar ikut naik (kombo udara) | ✅ Hari 3 |
+| 8 | Blade Domain | 9 | 6 pedang roh mengorbit 9 detik dan menebas otomatis | ✅ Hari 3 |
+| 9 | Severance | 11 | Iaido: garis 14 m membelah ruang, lalu pecah (damage posture besar) | ✅ Hari 3 |
+| 10 | Final Edge: Zenith | 14 | Pamungkas: dunia kehilangan warna, pedang raksasa jatuh dari langit | ✅ Hari 3 |
 
 ### Skill Fusion (Hidden)
 Dua skill dengan mastery maksimum ditambah **Fragment of Origin** menghasilkan skill baru:
 - Crescent Slash + Whirlwind Edge → **Crescent Tempest**
 - Shadow Step + Azure Sky Splitter → **Falling Star Step**
 - Riposte Mastery + Severance → **Mirror Severance** (counter yang membelah ruang)
+
+**Implementasi (Hari 3):**
+- Level unlock diturunkan (Lv 4–14) agar terjangkau di Lantai 1 + Trial of Echoes.
+- **Mastery ★1–5**: naik dengan pemakaian (3/7/12/18). Tiap bintang +7% damage, ★MAX = cooldown −15%.
+- **Fusion**: dua skill ★MAX + 1 Fragment of Origin (dikonsumsi) di menu SK, dengan cutscene. Skill hasil fusion otomatis terpasang.
+- **4 slot skill** bisa diatur bebas di menu SK.
+- Fragment of Origin didapat dari: altar Makam Sumpah, kill pertama Ignar, dan tiap 5 gelombang Trial of Echoes.
+- Skill pamungkas & fusion memakai **cut-in** mata Viar ala manhwa.
+
+### Mirror Blade (Hidden Job, Hari 3)
+- Syarat: 30 perfect parry **beruntun** tanpa terkena serangan penuh (guard/dodge tidak memutus). Tahap 10/20/30 diberi tanda; reset saat terkena hit penuh atau mati.
+- Efek: SEN +10, AGI +5, jendela parry +60 ms, perfect parry memantulkan 150% damage, bayangan cermin ikut menebas. Visual: trim & mata perak.
+
+### Trial of Echoes (Hari 3)
+Arena tanpa akhir setelah Lantai 1 selesai (portal di halaman menara / arena). Gema monster ber-level sesuai pemain, echo boss tiap 5 gelombang (Warden, lalu Ignar tiap 10). Atmosfer sendiri: teal–ungu dingin.
 
 ---
 
@@ -187,7 +202,7 @@ Dua skill dengan mastery maksimum ditambah **Fragment of Origin** menghasilkan s
 |---|---|
 | **1** | GDD · engine 3D cel-shading · kontrol sentuh HP · combat (kombo, dodge, perfect parry, posture) · 4 skill Swordsman · Lantai 1 lengkap (mobs, mini boss, high boss, ruang rahasia) · System UI · EXP/Gold/Drop · SFX & musik sintetis |
 | **2** ✅ | Cutscene panel manhwa (shot 3D asli, balon dialog, SFX, speed lines) untuk intro, altar, Warden, Ignar & ending · NPC Paman Dorr & Seyra (bisa diajak bicara) · model Viar (wajah, syal, tas porter) · target ring, debu langkah |
-| 3 | Skill 5–10 Swordsman, **Skill Fusion**, Hidden Job Mirror Blade |
+| **3** ✅ | Skill 5–10 Swordsman, mastery ★ & slot skill, **Skill Fusion** (3 resep), Hidden Job **Mirror Blade**, cut-in skill, **Trial of Echoes** |
 | 4 | Job lain (Lancer, Mage, Assassin) dan senjatanya |
 | 5 | Kota hub (Dorr, Bram, Mira, Grell), toko, enhancement, quest NPC |
 | 6 | Lantai 2, nuansa MMO (pemain bot, world chat, guild, ranking) |

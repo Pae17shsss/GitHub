@@ -188,6 +188,27 @@ export class Cutscene {
     return c;
   }
 
+  // quick in-combat cut-in for ultimates / fusion skills: eye close-up band + skill name
+  cutIn({ title, sub = '', color = '#57c7ff', rig, eye = 2.2 }) {
+    const g = this.game, P = g.player;
+    rig = rig || P.rig;
+    const W = innerWidth, H = Math.round(innerHeight * 0.34);
+    let shotC = null;
+    try {
+      const em = rig.extras?.eyeMat, ec = em && em.color.clone();
+      if (em) em.color.multiplyScalar(eye / Math.max(0.3, Math.max(ec.r, ec.g, ec.b)));
+      // neutral pose for the still (the live animation re-applies its pose next frame)
+      shotC = this.shoot({ setup: () => poseRig(rig, null), frame: () => ({ ...frameRig(rig, { dist: 1.2, yaw: 0.12, h: 0.0, lookY: 0.0, fov: 11 }), bloom: 0.55, keyI: 0.8 }) }, W, H);
+      if (em) em.color.copy(ec);
+    } catch (_) { shotC = null; }
+    const el = document.createElement('div');
+    el.className = 'cutin'; el.style.setProperty('--ci', color);
+    el.innerHTML = `<div class="ci-band"></div><div class="ci-text"><small>${sub}</small><b>${title}</b></div>`;
+    if (shotC) el.querySelector('.ci-band').appendChild(shotC);
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1000);
+  }
+
   finish() {
     if (!this.active) return;
     this.active = false;

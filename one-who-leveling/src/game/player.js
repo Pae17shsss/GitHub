@@ -1,11 +1,13 @@
 // Mah Mate Viar: movement, combo, dodge, perfect parry, skills.
 import * as THREE from 'three';
 import { buildViar, blankPose, locomotion, samplePose, applyPose, blobShadow } from './models.js';
-import { ITEMS, SKILLS, expToNext } from './data.js';
+import { ITEMS, expToNext, SKILL_BY_ID, masteryLevel, MASTERY, JOBS } from './data.js';
 import { sfx } from '../engine/audio.js';
 
 const PI = Math.PI;
 const BLADE_OUT = PI / 2; // wrist angle that makes the blade continue the arm
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
 // ---------- Poses (sparse: missing joints come from locomotion) ----------
 const P = {
   ready: { shR: [-0.5, 0, -0.35], elR: [-0.6, 0, 0], wrR: [1.2, 0, 0], shL: [-0.2, 0, 0.3], elL: [-0.5, 0, 0] },
@@ -31,6 +33,9 @@ const P = {
   cast: { spine: [-0.1, -0.6, 0], shR: [-0.6, 0, -1.6], elR: [-0.3, 0, 0], wrR: [BLADE_OUT, 0, 0], shL: [-1.4, 0, 0.3], elL: [-0.2, 0, 0], hipL: [-0.4, 0, 0], knL: [0.4, 0, 0], bodyY: -0.1 },
   castB: { spine: [0.2, 1.1, 0], shR: [-0.6, 0, -1.4], elR: [-0.1, 0, 0], wrR: [BLADE_OUT, 0, 0], shL: [0.4, 0, 0.4], hipL: [-0.8, 0, 0], knL: [0.7, 0, 0], bodyY: -0.2 },
   air: { body: [-0.1, 0, 0], spine: [0.15, 0, 0], shR: [-0.6, 0, -0.7], elR: [-0.6, 0, 0], wrR: [1.4, 0, 0], shL: [-0.4, 0, 0.9], elL: [-0.6, 0, 0], hipL: [-1.3, 0, 0.1], knL: [1.9, 0, 0], hipR: [-0.5, 0, -0.1], knR: [1.4, 0, 0], bodyY: 0 },
+  iaido: { body: [0.3, 0, 0], spine: [0.25, 0.75, 0], neck: [-0.15, -0.6, 0], shR: [-0.2, 0, 0.55], elR: [-1.5, 0, 0], wrR: [BLADE_OUT + 0.9, 0, 0], shL: [0.15, 0, 0.35], elL: [-1.3, 0, 0], hipL: [-1.0, 0, 0.15], knL: [1.2, 0, 0], hipR: [0.6, 0, -0.1], knR: [0.7, 0, 0], bodyY: -0.38 },
+  iaidoB: { body: [0.35, 0, 0], spine: [0.2, -1.2, 0], neck: [0, 0.6, 0], shR: [-0.9, 0, -1.5], elR: [0, 0, 0], wrR: [BLADE_OUT, 0, 0], shL: [0.5, 0, 0.7], elL: [-0.4, 0, 0], hipL: [-1.2, 0, 0.1], knL: [0.9, 0, 0], hipR: [0.9, 0, -0.1], knR: [0.4, 0, 0], bodyY: -0.32 },
+  domain: { body: [-0.1, 0, 0], spine: [-0.25, 0, 0], neck: [-0.35, 0, 0], shR: [-0.6, 0, -1.5], elR: [-0.2, 0, 0], wrR: [BLADE_OUT, 0, 0], shL: [-0.6, 0, 1.5], elL: [-0.2, 0, 0], hipL: [-0.2, 0, 0.2], hipR: [0.2, 0, -0.2], bodyY: -0.05 },
   dead: { body: [-1.45, 0, 0.1], spine: [-0.1, 0, 0], shR: [-2.6, 0, -0.6], shL: [-2.6, 0, 0.6], hipL: [0.2, 0, 0.1], hipR: [-0.2, 0, -0.1], bodyY: -0.7 },
 };
 const k = (t, p, e) => (e ? [t, p, e] : [t, p]);
@@ -64,6 +69,15 @@ const ACT = {
           slash: { t: 0.3, roll: 0.55, dir: 1, y: 1.2 } },
   plunge: { dur: 2.0, keys: [k(0, P.a3a), k(0.06, P.a3a), k(0.12, P.slam, easeOut), k(1, P.slam)], air: true },
   land: { dur: 0.3, keys: [k(0, P.slam), k(1, P.ready)], cancel: 0.45 },
+  // --- Day 3 skills ---
+  thousand: { dur: 1.3, keys: [k(0, P.ready), k(0.06, P.a1a), k(0.12, P.a1b), k(0.18, P.a2a), k(0.24, P.a2b), k(0.3, P.a1a), k(0.36, P.a1b), k(0.42, P.a2a), k(0.48, P.a2b),
+    k(0.54, P.a1a), k(0.6, P.a1b), k(0.66, P.a2a), k(0.72, P.a2b), k(0.8, P.a3a), k(0.88, P.a3b, easeOut), k(1, P.ready)], superArmor: true, cancel: 0.95 },
+  rising: { dur: 0.55, keys: [k(0, P.a2a), k(0.3, P.a2b, easeOut), k(1, P.air)], cancel: 0.55 },
+  domain: { dur: 0.6, keys: [k(0, P.ready), k(0.4, P.domain, easeOut), k(1, P.ready)], cancel: 0.7 },
+  severance: { dur: 0.95, keys: [k(0, P.ready), k(0.3, P.iaido), k(0.43, P.iaido), k(0.5, P.iaidoB, easeOut), k(0.85, P.iaidoB), k(1, P.ready)], superArmor: true, cancel: 0.85 },
+  zenith: { dur: 2.1, keys: [k(0, P.ready), k(0.1, P.a3b), k(0.2, P.leap), k(0.5, P.leap), k(0.58, P.slam, linear), k(0.9, P.slam), k(1, P.ready)], iframes: 2.1, cancel: 0.95 },
+  tempest: { dur: 1.5, keys: [k(0, P.spin), k(1, P.spin)], superArmor: true, cancel: 0.95 },
+  falling: { dur: 2.3, keys: [k(0, P.ready), k(0.1, P.leap), k(0.16, P.air), k(0.24, P.slam), k(0.3, P.air), k(0.48, P.slam), k(0.54, P.air), k(0.72, P.slam), k(0.8, P.leap), k(0.87, P.slam, linear), k(1, P.ready)], iframes: 2.3, cancel: 0.95 },
   dead: { dur: 1.2, keys: [k(0, P.hurt), k(0.4, P.dead, easeOut), k(1, P.dead)] },
 };
 
@@ -83,13 +97,15 @@ export class Player {
     this.action = null; this.queued = null; this.comboStep = 0; this.comboTimer = 0;
     this.iframes = 0; this.counterTimer = 0; this.dead = false;
     this.cooldowns = { skill0: 0, skill1: 0, skill2: 0, skill3: 0, potion: 0, dodge: 0 };
-    this.skills = SKILLS.swordsman.slice(0, 4);
+    this.skills = [];
     this.hitThisAction = new Set();
     this.parryStreak = 0;
-    this.stats = { level: 1, exp: 0, points: 0, STR: 5, AGI: 5, VIT: 5, INT: 5, SEN: 5, gold: 0, job: 'Swordsman', title: '—' };
+    this.stats = { level: 1, exp: 0, points: 0, STR: 5, AGI: 5, VIT: 5, INT: 5, SEN: 5, gold: 0, job: 'Swordsman', title: '—', mastery: {}, slots: ['crescent', 'step', 'whirl', 'sky'], fused: [] };
     this.inv = [{ id: 'potion', n: 3 }, { id: 'rusty_sword', n: 1 }, { id: 'leather_coat', n: 1 }];
     this.equip = { weapon: 'rusty_sword', armor: 'leather_coat', accessory: null };
+    this.cdMax = {};
     this.recalc();
+    this.refreshSkills();
     this.hp = this.maxHp; this.mp = this.maxMp;
     this.trailT = 0;
     this.grounded = true; this.vy = 0; this.jumps = 0; this.airStep = 0; this.flipT = 0;
@@ -100,6 +116,8 @@ export class Player {
     const s = this.stats, eq = ['weapon', 'armor', 'accessory'].map((k) => this.equip[k] && ITEMS[this.equip[k]]).filter(Boolean);
     const bonus = { STR: 0, AGI: 0, VIT: 0, INT: 0, SEN: 0 };
     let watk = 0, def = 0, crit = 0;
+    const J = JOBS[s.job] || {};
+    for (const k in J.stats || {}) bonus[k] += J.stats[k];
     for (const it of eq) {
       watk += it.atk || 0; def += it.def || 0; crit += it.crit || 0;
       for (const k in it.stats || {}) bonus[k] += it.stats[k];
@@ -113,7 +131,9 @@ export class Player {
     this.def = Math.round(T.VIT * 1.5 + def);
     this.critRate = Math.min(0.6, 0.05 + T.AGI * 0.006 + crit / 100);
     this.critDmg = 1.6 + T.SEN * 0.01;
-    this.parryWindow = Math.min(0.32, 0.2 + T.SEN * 0.0025);
+    this.parryWindow = Math.min(0.32, 0.2 + T.SEN * 0.0025) + (J.parry || 0);
+    this.mirror = s.job === 'Mirror Blade';
+    this.rig.extras.trimMat?.color.set(this.mirror ? 0xe6f2ff : 0x57c7ff).multiplyScalar(1.8);
     this.atkSpeed = Math.min(1.35, 1 + T.AGI * 0.006);
     this.parryHeal = eq.reduce((a, it) => a + (it.parryHeal || 0), 0);
     if (oldMax) { this.hp = Math.min(this.maxHp, this.hp + Math.max(0, this.maxHp - oldMax)); this.mp = Math.min(this.maxMp, this.mp + Math.max(0, this.maxMp - oldMp)); }
@@ -134,7 +154,30 @@ export class Player {
       this.game.onLevelUp(s.level);
     }
   }
-  skillColor() { return this.equip.weapon === 'ignar_ember' ? 0xff5a2a : this.equip.weapon === 'oath_rogan' ? 0xff7dd8 : 0x5fd0ff; }
+  skillColor() { return this.equip.weapon === 'ignar_ember' ? 0xff5a2a : this.equip.weapon === 'oath_rogan' ? 0xff7dd8 : this.mirror ? 0xd8ecff : 0x5fd0ff; }
+  // ---------------- skills / mastery ----------------
+  knows(id) {
+    const sk = SKILL_BY_ID[id]; if (!sk) return false;
+    return sk.fusion ? this.stats.fused.includes(id) : this.stats.level >= sk.lv;
+  }
+  mastery(id) { return masteryLevel(this.stats.mastery[id]); }
+  skillInst(sk) {
+    const m = this.mastery(sk.id), k = 1 + 0.07 * (m - 1);
+    return { ...sk, mult: (sk.mult || 0) * k, fin: (sk.fin || 0) * k, cd: (sk.cd || 0) * (m >= 5 ? 0.85 : 1), mastery: m };
+  }
+  addMastery(id, n = 1) {
+    const s = this.stats, before = this.mastery(id);
+    s.mastery[id] = Math.min(MASTERY[MASTERY.length - 1], (s.mastery[id] || 0) + n);
+    const after = this.mastery(id);
+    if (after > before) this.game.onMasteryUp?.(id, after);
+  }
+  refreshSkills() {
+    const s = this.stats;
+    s.mastery = s.mastery || {}; s.fused = s.fused || [];
+    if (!Array.isArray(s.slots) || s.slots.length !== 4) s.slots = ['crescent', 'step', 'whirl', 'sky'];
+    this.skills = s.slots.map((id) => (id && SKILL_BY_ID[id] && !SKILL_BY_ID[id].passive ? SKILL_BY_ID[id] : null));
+    this.game.ui?.refreshSkillIcons?.();
+  }
 
   // ---------------- update ----------------
   update(dt, input, cam) {
@@ -234,7 +277,8 @@ export class Player {
 
     // eyes glow brighter while skills/parry
     const eyeI = this.action && (ACT[this.action.name].iframes || this.action.name === 'parry' || this.counterTimer > 0) ? 3.4 : 1.6;
-    this.rig.extras.eyeMat.color.setRGB(0.5 * eyeI, 0.9 * eyeI, 1.0 * eyeI);
+    if (this.mirror) this.rig.extras.eyeMat.color.setRGB(0.92 * eyeI, 0.96 * eyeI, 1.0 * eyeI);
+    else this.rig.extras.eyeMat.color.setRGB(0.5 * eyeI, 0.9 * eyeI, 1.0 * eyeI);
 
     // sword trail particles during swings
     if (this.action && this.action.trail) {
@@ -303,13 +347,15 @@ export class Player {
       this.start('parry', wx, wz, mlen); this.queued = null;
     } else if (a.startsWith('skill')) {
       const i = +a[5], sk = this.skills[i];
-      if (!sk) return;
-      if (this.stats.level < sk.lv) { this.queued = null; sfx.denied(); g.ui.system(`<b>${sk.name}</b> terbuka di <b>Lv.${sk.lv}</b>`, 'warn', 1500); return; }
+      if (!sk) { this.queued = null; sfx.denied(); g.ui.system('Slot kosong. Pasang skill lewat menu <b>SK</b>.', 'warn', 1500); return; }
+      if (!this.knows(sk.id)) { this.queued = null; sfx.denied(); g.ui.system(`<b>${sk.name}</b> terbuka di <b>Lv.${sk.lv}</b>`, 'warn', 1500); return; }
       if (this.cooldowns[a] > 0) { this.queued = null; return; }
       if (this.mp < sk.mp) { this.queued = null; sfx.denied(); g.ui.toastMP(); return; }
       if (!this.canAct('skill')) return;
-      this.mp -= sk.mp; this.cooldowns[a] = sk.cd;
-      this.start(sk.id, wx, wz, mlen, sk); this.queued = null;
+      const inst = this.skillInst(sk);
+      this.mp -= inst.mp; this.cooldowns[a] = this.cdMax[a] = inst.cd;
+      this.start(sk.id, wx, wz, mlen, inst); this.queued = null;
+      this.addMastery(sk.id);
       g.stats.skillsUsed++;
     } else if (a === 'potion') {
       this.queued = null;
@@ -386,10 +432,33 @@ export class Player {
 
   startSkill(sk) {
     const g = this.game, col = this.skillColor();
-    g.ui.skillCallout(sk.name);
+    if (!['zenith', 'tempest', 'falling'].includes(sk.id)) g.ui.skillCallout(sk.name);
     if (sk.id === 'crescent') sfx.skill('crescent');
     if (sk.id === 'step') { sfx.skill('step'); this.action.from = this.pos.clone(); }
     if (sk.id === 'whirl') { sfx.skill('whirl'); g.vfx.ring(this.pos, col, { r0: 0.5, r1: 3.6, dur: 0.4 }); }
+    if (sk.id === 'thousand') { sfx.skill('whirl'); g.skillfx.afterimage(col, 0.35); }
+    if (sk.id === 'rising') sfx.skill('step');
+    if (sk.id === 'domain') { sfx.skill('crescent'); g.vfx.ring(this.pos, col, { r0: 4, r1: 0.4, dur: 0.4 }); }
+    if (sk.id === 'severance') { sfx.glint?.(); g.slowMo(0.45, 0.25); }
+    if (sk.id === 'zenith' || sk.id === 'falling' || sk.id === 'tempest') {
+      g.cutIn(sk, col);
+      const tgt = this.action.target, f = this.forward();
+      this.action.from = this.pos.clone();
+      this.action.land = tgt ? tgt.pos.clone().setY(0) : this.pos.clone().addScaledVector(f, 5).setY(0);
+      if (!g.world.walkable(this.action.land.x, this.action.land.z, 0.4)) this.action.land.copy(this.pos).setY(0);
+    }
+    if (sk.id === 'zenith') { sfx.skill('sky'); g.setZenith(true); g.vfx.ring(this.action.land, 0xffffff, { r0: 7.6, r1: 7.4, dur: 1.2, width: 0.12, opacity: 0.8 }); }
+    if (sk.id === 'tempest') { sfx.skill('whirl'); g.vfx.ring(this.pos, col, { r0: 9, r1: 1, dur: 1.2, width: 0.15 }); }
+    if (sk.id === 'falling') {
+      sfx.skill('sky');
+      const cands = g.enemies.filter((e) => !e.dead && e.state !== 'spawn' && e.pos.distanceTo(this.pos) < 16).sort((x, y) => x.pos.distanceTo(this.pos) - y.pos.distanceTo(this.pos));
+      const fwd = this.forward();
+      this.action.pts = [0, 1, 2].map((i) => {
+        const e = cands[i % Math.max(1, cands.length)];
+        const p = e ? e.pos.clone().setY(0) : this.pos.clone().addScaledVector(fwd, 3 + i * 2.5).setY(0);
+        return g.world.walkable(p.x, p.z, 0.4) ? p : this.pos.clone().setY(0);
+      });
+    }
     if (sk.id === 'sky') {
       sfx.skill('sky');
       g.slowMo(0.5, 0.25);
@@ -478,6 +547,157 @@ export class Player {
         if (f >= 0.95) this.spinAngle = 0;
         break;
       }
+      case 'thousand': {
+        const tgt = a.target;
+        if (tgt && !tgt.dead && f < 0.76) {
+          const d = Math.hypot(tgt.pos.x - this.pos.x, tgt.pos.z - this.pos.z) - tgt.radius;
+          this.yaw = this.targetYaw = Math.atan2(tgt.pos.x - this.pos.x, tgt.pos.z - this.pos.z);
+          if (d > 1.5) g.world.move(this.pos, fwd.x * 9 * dt, fwd.z * 9 * dt, this.radius);
+        }
+        a.tick = (a.tick ?? 0) - dt;
+        if (f > 0.04 && f < 0.77 && a.tick <= 0) {
+          a.tick = 0.055;
+          g.hitArc(this.pos, this.yaw, 3.4, 2.6, a.skill.mult, { kind: 'skill', multiHit: true });
+          g.vfx.slash({ pos: this.pos.clone().addScaledVector(fwd, rnd(0.6, 1.4)), yaw: this.yaw + rnd(-0.6, 0.6), roll: rnd(-1.4, 1.4), dir: Math.random() < 0.5 ? 1 : -1, y: rnd(0.6, 1.7), radius: rnd(1.0, 1.9), width: 0.3, arc: 2.2, color: Math.random() < 0.3 ? 0xffffff : col, dur: 0.16, sweep: 0.35 });
+          if (Math.random() < 0.55) sfx.swing(0.6);
+        }
+        if (f > 0.1 && f < 0.75 && Math.random() < dt * 9) g.skillfx.afterimage(col, 0.25);
+        if (f >= 0.86 && !a.fired.has('fin')) {
+          a.fired.add('fin');
+          g.hitArc(this.pos, this.yaw, 3.9, 2.6, a.skill.fin, { kind: 'skill', heavy: true });
+          g.vfx.slash({ pos: this.pos, yaw: this.yaw, roll: PI / 2 - 0.15, dir: -1, y: 1.3, radius: 3.1, width: 1.3, color: 0xffffff, dur: 0.35 });
+          g.vfx.ring(this.pos.clone().addScaledVector(fwd, 1.8), col, { r1: 3.4, dur: 0.4 });
+          g.shake(0.4, 0.25); sfx.explosion(0.6);
+        }
+        break;
+      }
+      case 'rising': {
+        if (f >= 0.28 && !a.fired.has('up')) {
+          a.fired.add('up');
+          g.hitArc(this.pos, this.yaw, 3.7, 2.8, a.skill.mult, { kind: 'skill', launch: true, heavy: true });
+          this.doJump(13.5, 0, 0, 0); this.jumps = 1;
+          g.vfx.slash({ pos: this.pos, yaw: this.yaw, roll: PI / 2, dir: 1, y: 1.3, radius: 2.7, width: 1.3, color: col, dur: 0.32 });
+          g.vfx.pillar(this.pos.clone().addScaledVector(fwd, 1.6).setY(0), col, { radius: 0.8, height: 7, dur: 0.45 });
+          g.vfx.ring(this.pos.clone().setY(0), col, { r0: 0.3, r1: 3, dur: 0.35 });
+          g.shake(0.25, 0.15);
+        }
+        break;
+      }
+      case 'domain': {
+        if (f >= 0.4 && !a.fired.has('d')) {
+          a.fired.add('d');
+          g.skillfx.startDomain(a.skill.dur || 9, a.skill.mult, col);
+          g.vfx.pillar(this.pos.clone().setY(0), col, { radius: 1.6, height: 8, dur: 0.6 });
+          g.vfx.burst(this.pos.clone().setY(1.2), col, 30, 6, 0.6, 0.3, 0);
+        }
+        break;
+      }
+      case 'severance': {
+        if (f < 0.43 && Math.random() < 0.6) g.vfx.embers(this.swordTip(), 0xffffff, 1, 0.3, 0.3, 0.2, 0.2);
+        if (f >= 0.45 && !a.fired.has('cut')) {
+          a.fired.add('cut');
+          g.skillfx.cut(this.pos.clone().addScaledVector(fwd, 0.4), fwd, 14, a.skill.mult, col, 0.5);
+          g.vfx.slash({ pos: this.pos, yaw: this.yaw, roll: 0.05, dir: -1, y: 1.1, radius: 3.4, width: 0.5, arc: 3.2, color: 0xffffff, dur: 0.25 });
+          g.skillfx.afterimage(col, 0.45);
+          g.world.move(this.pos, fwd.x * 2.2, fwd.z * 2.2, this.radius);
+          sfx.swing(1.4); g.hitStop(0.05);
+        }
+        break;
+      }
+      case 'zenith': {
+        const from = a.from, to = a.land;
+        const h = f < 0.45 ? Math.sin(clamp01((f - 0.08) / 0.37) * PI / 2) * 6 : f < 0.56 ? 6 * (1 - (f - 0.45) / 0.11) : 0;
+        if (f < 0.56) { const k2 = clamp01((f - 0.08) / 0.48); this.pos.x = from.x + (to.x - from.x) * k2 * 0.75; this.pos.z = from.z + (to.z - from.z) * k2 * 0.75; }
+        this.rig.body.position.y += h;
+        if (f > 0.1 && f < 0.5) g.vfx.embers(this.pos.clone().setY(1 + h), 0xffffff, 2, 0.6, 0.5, 0.3, 0.5);
+        if (f >= 0.22 && !a.fired.has('blade')) { a.fired.add('blade'); g.vfx.skyBlade(to, col, 0.34 * a.dur, 2.3); }
+        if (f >= 0.56 && !a.fired.has('impact')) {
+          a.fired.add('impact');
+          g.setZenith(false);
+          g.world.unstick?.(this.pos, this.radius);
+          g.hitArc(to, 0, 8, PI * 2, a.skill.mult, { heavy: true, kind: 'ultimate', origin: to });
+          sfx.explosion(1.6); g.shake(1, 0.6); g.flash(0.75, '#ffffff'); g.hitStop(0.12); g.slowMo(0.2, 0.5);
+          g.vfx.pillar(to, col, { radius: 3.6, height: 28, dur: 1.1 });
+          g.vfx.pillar(to, 0xffffff, { radius: 1.1, height: 30, dur: 0.6 });
+          g.vfx.ring(to, 0xffffff, { r0: 0.5, r1: 12, dur: 0.8, width: 0.25 });
+          g.vfx.burst(to.clone().setY(0.5), col, 90, 18, 1.0, 0.45, 10, 0.8);
+          g.vfx.flashLight(to, col, 60, 0.6, 26);
+        }
+        for (let i = 0; i < 3; i++) {
+          if (f >= 0.66 + i * 0.08 && !a.fired.has('q' + i)) {
+            a.fired.add('q' + i);
+            g.hitArc(to, 0, 4 + i * 2.5, PI * 2, a.skill.mult * 0.1, { kind: 'skill', multiHit: true, origin: to });
+            g.vfx.ring(to, col, { r0: 1 + i * 2, r1: 5 + i * 3, dur: 0.45, width: 0.2 }); sfx.explosion(0.5); g.shake(0.3, 0.2);
+          }
+        }
+        break;
+      }
+      case 'tempest': {
+        this.spinAngle = f * PI * 2 * 4;
+        for (const e of g.enemies) {
+          if (e.dead || e.boss || e.state === 'spawn' || f > 0.85) continue;
+          const dx = this.pos.x - e.pos.x, dz = this.pos.z - e.pos.z, d = Math.hypot(dx, dz);
+          if (d < 9 && d > 1.4) g.world.move(e.pos, (dx / d) * 6.5 * dt, (dz / d) * 6.5 * dt, e.radius);
+        }
+        a.tick = (a.tick ?? 0) - dt;
+        if (f < 0.9 && a.tick <= 0) {
+          a.tick = 0.12;
+          g.hitArc(this.pos, 0, 3.4, PI * 2, a.skill.mult * 0.35, { kind: 'skill', multiHit: true });
+          g.vfx.slash({ pos: this.pos, yaw: this.yaw + this.spinAngle, roll: rnd(-0.3, 0.3), dir: 1, y: rnd(0.7, 1.5), radius: 3.2, width: 0.9, arc: 3.6, color: col, dur: 0.24, sweep: 0.6 });
+          sfx.swing(0.7);
+        }
+        [0.3, 0.55, 0.8].forEach((tt, i) => {
+          if (f < tt || a.fired.has('c' + i)) return;
+          a.fired.add('c' + i);
+          for (let j = 0; j < 6; j++) {
+            const ang = this.yaw + j * PI / 3 + i * PI / 9;
+            const dir = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang));
+            const start = this.pos.clone().addScaledVector(dir, 0.8); start.y = 1.1;
+            g.spawnProjectile({ pos: start, dir, speed: 20, life: 0.6, radius: 1.6, mult: a.skill.mult, color: col, kind: 'crescent', yaw: ang });
+          }
+          sfx.skill('crescent'); g.shake(0.2, 0.15);
+        });
+        g.vfx.embers(this.pos, col, 3, 4, 1.8, 0.25, 0.6);
+        if (f >= 0.95) this.spinAngle = 0;
+        break;
+      }
+      case 'falling': {
+        const segs = [[0.16, 0.26], [0.4, 0.5], [0.64, 0.74]];
+        let h = 0;
+        if (f < 0.16) h = Math.sin((f / 0.16) * PI / 2) * 7;
+        for (let i = 0; i < 3; i++) {
+          const [s0, s1] = segs[i], s2 = i < 2 ? segs[i + 1][0] : 0.8;
+          const prev = i === 0 ? a.from : a.pts[i - 1], next = a.pts[i];
+          if (f >= s0 && f < s1) {
+            const k2 = (f - s0) / (s1 - s0);
+            const before = this.pos.clone();
+            this.pos.x = prev.x + (next.x - prev.x) * k2; this.pos.z = prev.z + (next.z - prev.z) * k2;
+            h = (i === 0 ? 7 : 5) * (1 - k2 * k2);
+            if (Math.hypot(next.x - prev.x, next.z - prev.z) > 0.2) this.yaw = this.targetYaw = Math.atan2(next.x - prev.x, next.z - prev.z);
+            g.vfx.streak(before.setY(h + 1), this.pos.clone().setY(h + 1), col, 6, 0.4);
+            if (Math.random() < dt * 14) g.skillfx.afterimage(col, 0.3);
+          } else if (f >= s1 && f < s2) { h = Math.sin(((f - s1) / (s2 - s1)) * PI) * 3; this.pos.x = next.x; this.pos.z = next.z; }
+          if (f >= s1 && !a.fired.has('i' + i)) {
+            a.fired.add('i' + i);
+            g.hitArc(next, 0, 3.4, PI * 2, a.skill.mult, { heavy: true, kind: 'skill', origin: next });
+            g.vfx.ring(next, col, { r0: 0.4, r1: 4, dur: 0.45, width: 0.2 }); g.vfx.burst(next.clone().setY(0.4), col, 30, 9, 0.6, 0.35, 8, 0.6);
+            g.vfx.flashLight(next, col, 50, 0.35, 14);
+            sfx.explosion(0.8); g.shake(0.45, 0.25); g.hitStop(0.06);
+          }
+        }
+        if (f >= 0.8 && f < 0.87) h = 5 * Math.sin(((f - 0.8) / 0.07) * PI);
+        const last = a.pts[2];
+        if (f >= 0.87 && !a.fired.has('fin')) {
+          a.fired.add('fin');
+          g.world.unstick?.(this.pos, this.radius);
+          g.hitArc(last, 0, 6, PI * 2, a.skill.mult * 1.7, { heavy: true, kind: 'ultimate', origin: last });
+          g.vfx.pillar(last, col, { radius: 2.4, height: 20, dur: 0.9 }); g.vfx.ring(last, 0xffffff, { r0: 0.5, r1: 9, dur: 0.6, width: 0.3 });
+          g.vfx.burst(last.clone().setY(0.5), col, 45, 14, 0.8, 0.35, 10, 0.8);
+          sfx.explosion(1.3); g.shake(0.8, 0.45); g.flash(0.35, '#dff4ff'); g.hitStop(0.1);
+        }
+        this.rig.body.position.y += h;
+        break;
+      }
       case 'sky': {
         const from = a.from, to = a.land;
         if (f < 0.6) {
@@ -522,7 +742,7 @@ export class Player {
     }
     const a = this.action;
     if (a && a.name === 'parry' && !atk.red) {
-      if (a.t <= this.parryWindow) return this.perfectParry(enemy, atk);
+      if (a.t <= this.parryWindow) return this.perfectParry(enemy, atk, raw);
       // late = guard
       const dmg = Math.max(1, Math.round(raw * 0.3));
       this.hp -= dmg; sfx.guard(); this.parryStreak = 0;
@@ -534,6 +754,7 @@ export class Player {
     // full hit
     const dmg = Math.max(1, Math.round(raw));
     this.hp -= dmg; this.parryStreak = 0; g.stats.damageTaken += dmg;
+    g.onMirrorBroken?.();
     sfx.playerHurt(); g.shake(0.3, 0.2); g.flash(0.15, '#ff2040');
     g.ui.damageNumber(this.pos, 2.2, '-' + dmg, 'player');
     g.vfx.burst(this.pos.clone().setY(1.1), 0xff3048, 12, 4, 0.4, 0.2, 8);
@@ -544,7 +765,7 @@ export class Player {
     this.checkDeath();
     return 'hit';
   }
-  perfectParry(enemy, atk) {
+  perfectParry(enemy, atk, raw = 0) {
     const g = this.game;
     this.parryStreak++; g.stats.perfectParries++;
     g.stats.maxParryStreak = Math.max(g.stats.maxParryStreak, this.parryStreak);
@@ -562,6 +783,19 @@ export class Player {
     this.yaw = this.targetYaw = Math.atan2(enemy.pos.x - this.pos.x, enemy.pos.z - this.pos.z);
     this.start('riposte', 0, 0, 0);
     enemy.onParried(atk);
+    if (this.knows('riposte')) this.addMastery('riposte');
+    // Mirror Blade: reflect the blow + a mirror image strikes with the counter
+    if (this.mirror && !enemy.dead) {
+      const refl = Math.max(1, Math.round(raw * 1.5));
+      enemy.takeDamage(refl, { kind: 'skill' });
+      g.ui.damageNumber(enemy.pos, 2.2 * enemy.rig.root.scale.y, 'REFLECT ' + refl, 'crit');
+      g.skillfx.mirrorStrike(enemy, 1.2);
+    }
+    // fused passive: Mirror Severance
+    if (this.stats.fused.includes('mirrorsev')) {
+      const d = this.dirTo(enemy.pos), from = this.pos.clone();
+      setTimeout(() => g.skillfx.cut(from, d, 12, SKILL_BY_ID.mirrorsev.mult, 0xe8f6ff, 0.35), 90);
+    }
     g.onPerfectParry(this.parryStreak);
     return 'perfect';
   }

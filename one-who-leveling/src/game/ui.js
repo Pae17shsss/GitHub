@@ -1,6 +1,6 @@
 // HUD, [SYSTEM] notifications, windows (Status / Inventory / Skill / Menu), dialogue, damage numbers.
 import * as THREE from 'three';
-import { ITEMS, RARITY, SKILLS, expToNext } from './data.js';
+import { ITEMS, RARITY, SKILLS, SKILL_BY_ID, MASTERY, JOBS, expToNext } from './data.js';
 import { sfx, setMusic, isMusicOn } from '../engine/audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,7 +22,7 @@ export class UI {
     this.v = new THREE.Vector3();
     this.combo = 0; this.comboT = 0;
     this.openWin = null; this.dialogQueue = null;
-    this.selItem = null;
+    this.selItem = null; this.selSkill = 'crescent';
 
     document.querySelectorAll('[data-ui]').forEach((b) => b.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.onUi(b.dataset.ui); }));
     this.el.win.addEventListener('pointerdown', (e) => { if (e.target === this.el.win) this.close(); });
@@ -47,13 +47,15 @@ export class UI {
     const pot = P.inv.find((x) => x.id === 'potion');
     this.el.potionN.textContent = pot ? pot.n : 0;
     this.potionBtn.querySelector('.cd').style.setProperty('--p', (P.cooldowns.potion / 4) * 100);
+    if (this._job !== s.job) { this._job = s.job; this.el.job.textContent = s.job; this.el.job.classList.toggle('mirror', s.job === 'Mirror Blade'); }
     P.skills.forEach((sk, i) => {
       const b = this.skillBtns[i]; if (!b) return;
       const cd = P.cooldowns['skill' + i];
-      b.querySelector('.cd').style.setProperty('--p', cd > 0 ? (cd / sk.cd) * 100 : 0);
+      const known = !!sk && P.knows(sk.id);
+      b.querySelector('.cd').style.setProperty('--p', cd > 0 ? (cd / (P.cdMax['skill' + i] || sk?.cd || 1)) * 100 : 0);
       b.querySelector('.cdt').textContent = cd > 0.05 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : '';
-      b.classList.toggle('locked', s.level < sk.lv);
-      b.classList.toggle('nomp', s.level >= sk.lv && P.mp < sk.mp);
+      b.classList.toggle('locked', !known);
+      b.classList.toggle('nomp', known && P.mp < sk.mp);
       const ready = cd <= 0;
       if (ready && b.dataset.wasCd === '1') { b.classList.remove('ready-pulse'); void b.offsetWidth; b.classList.add('ready-pulse'); }
       b.dataset.wasCd = ready ? '0' : '1';
@@ -82,7 +84,12 @@ export class UI {
   }
   refreshSkillIcons() {
     const P = this.game.player;
-    P.skills.forEach((sk, i) => { const b = this.skillBtns[i]; if (b) b.querySelector('.ic').innerText = sk.short || sk.name; });
+    if (!P) return;
+    P.skills.forEach((sk, i) => {
+      const b = this.skillBtns[i]; if (!b) return;
+      b.querySelector('.ic').innerText = sk ? sk.short || sk.name : '—';
+      b.classList.toggle('fusion', !!sk?.fusion); b.classList.toggle('empty', !sk);
+    });
   }
   setQuest(title, lines) {
     this.el.quest.innerHTML = `<b>${title}</b>${lines.map((l) => `<div class="${l.done ? 'done' : ''}">${l.done ? '✔' : '▸'} ${l.text}</div>`).join('')}`;
@@ -216,6 +223,16 @@ export class UI {
     if (a === 'restart') { location.reload(); return; }
     if (a === 'resume') { this.close(); return; }
     if (a === 'save') { this.game.save(); this.system('Progres tersimpan.', '', 1400); }
+    if (a === 'sk') this.selSkill = arg;
+    if (a === 'slot') {
+      const [id, i] = arg.split(':'); const sl = P.stats.slots;
+      const j = sl.indexOf(id); if (j >= 0) sl[j] = sl[+i]; sl[+i] = id;
+      P.refreshSkills(); this.system(`<b>${SKILL_BY_ID[id].name}</b> dipasang di slot ${+i + 1}.`, '', 1300);
+    }
+    if (a === 'fuse') { this.close(); this.game.fuse(arg); return; }
+    if (a === 'trial') { this.close(); this.game.resultsOpen = false; this.game.paused = false; this.game.startTrial(); return; }
+    if (a === 'leaveTrial') { this.close(); this.game.endTrial(true); return; }
+    if (a === 'continue') { this.close(); this.game.resultsOpen = false; this.game.paused = false; return; }
     this.render();
   }
   statusHTML() {
@@ -280,27 +297,53 @@ export class UI {
     return `<div class="inv"><div><div class="eqbar">${eqSlot('weapon')}${eqSlot('armor')}${eqSlot('accessory')}</div><div class="inv-grid">${cells}${empty}</div></div><div class="item-detail">${det}</div></div>`;
   }
   skillsHTML() {
-    const P = this.game.player;
-    const list = SKILLS.swordsman.map((sk) => {
-      const locked = P.stats.level < sk.lv;
-      const meta = sk.passive ? 'PASIF' : sk.ready ? `MP ${sk.mp} · CD ${sk.cd}s` : 'SEGERA (HARI 3)';
-      return `<div class="sk ${locked ? 'locked' : ''}"><h4>${sk.name}</h4><div class="meta">Lv.${sk.lv} · ${meta}</div><p>${sk.desc}</p></div>`;
-    }).join('');
-    const fusion = SKILLS.fusion.map((f) => `<div class="sk hidden-sk"><h4>${f.name}</h4><div class="meta">SKILL FUSION · ORIGIN</div><p>${f.desc}</p></div>`).join('');
-    return `<div class="sk-list">${list}${this.game.flags.originSeen ? fusion : ''}</div>`;
+    const P = this.game.player, s = P.stats, g = this.game;
+    const stars = (id) => { const m = P.mastery(id); return '★'.repeat(m) + '<i>' + '★'.repeat(5 - m) + '</i>'; };
+    const row = (sk) => {
+      const known = P.knows(sk.id), slot = s.slots.indexOf(sk.id);
+      return `<div class="sk-row ${known ? '' : 'locked'} ${sk.fusion ? 'fus' : ''} ${this.selSkill === sk.id ? 'sel' : ''}" data-do="sk" data-arg="${sk.id}">
+        <b>${sk.name}</b><span>${known ? `<span class="stars">${stars(sk.id)}</span>` : sk.fusion ? '◆ FUSION' : 'Lv.' + sk.lv}${slot >= 0 ? `<em>${slot + 1}</em>` : ''}${sk.passive ? '<em class="pas">P</em>' : ''}</span></div>`;
+    };
+    const fusionKnown = g.flags.originSeen || s.fused.length;
+    const list = SKILLS.swordsman.map(row).join('') + (fusionKnown ? '<div class="sk-sep">SKILL FUSION · ORIGIN</div>' + SKILLS.fusion.filter((f) => s.fused.includes(f.id)).map(row).join('') : '');
+    const sk = SKILL_BY_ID[this.selSkill] || SKILLS.swordsman[0];
+    const known = P.knows(sk.id), m = P.mastery(sk.id), uses = s.mastery[sk.id] || 0;
+    const inst = P.skillInst(sk);
+    const next = m < 5 ? `${uses}/${MASTERY[m]} pemakaian → ★${m + 1}` : 'MAX · CD −15%';
+    let det = `<h3 class="${sk.fusion ? 'fus' : ''}">${sk.name}</h3>
+      <div class="rar">${sk.fusion ? 'FUSION · ' : ''}${sk.passive ? 'PASIF' : `MP ${sk.mp} · CD ${inst.cd.toFixed(1)}s`}${sk.lv && !sk.fusion ? ` · Lv.${sk.lv}` : ''}</div>
+      <p>${sk.desc}</p>`;
+    if (known) det += `<div class="mast"><span class="stars">${stars(sk.id)}</span> <small>${next}</small><br><small>Damage +${Math.round((m - 1) * 7)}% dari mastery</small></div>`;
+    if (known && !sk.passive) det += `<div class="slotbar">${[0, 1, 2, 3].map((i) => `<button class="sys-btn ${s.slots[i] === sk.id ? '' : 'ghost'}" data-do="slot" data-arg="${sk.id}:${i}">${i + 1}</button>`).join('')}<small>pasang ke slot</small></div>`;
+    else if (!known) det += `<p class="lockmsg">${sk.fusion ? 'Belum di-fusion.' : `Terbuka di Lv.${sk.lv}.`}</p>`;
+    // fusion lab
+    let fus = '';
+    if (fusionKnown) {
+      const frags = P.inv.find((x) => x.id === 'frag_origin')?.n || 0;
+      fus = `<div class="fus-lab"><div class="sk-sep">◆ SKILL FUSION <small>Fragment of Origin: ${frags}</small></div>` + SKILLS.fusion.map((f) => {
+        if (s.fused.includes(f.id)) return `<div class="fus-r done"><b>${f.name}</b><small>✔ dimiliki</small></div>`;
+        const okA = P.knows(f.from[0]) && P.mastery(f.from[0]) >= 5, okB = P.knows(f.from[1]) && P.mastery(f.from[1]) >= 5;
+        const req = (id, ok) => `<span class="${ok ? 'ok' : ''}">${SKILL_BY_ID[id].name} ${ok ? '★MAX' : '★' + (P.knows(id) ? P.mastery(id) : '–')}</span>`;
+        const can = okA && okB && frags > 0;
+        const hint = f.id === 'mirrorsev' && s.job !== 'Mirror Blade' ? '' : '';
+        return `<div class="fus-r"><b>${f.name}</b><small>${req(f.from[0], okA)} + ${req(f.from[1], okB)} + ◆1</small>${hint}<button class="sys-btn ${can ? '' : 'ghost'}" data-do="fuse" data-arg="${f.id}" ${can ? '' : 'disabled'}>FUSE</button></div>`;
+      }).join('') + '</div>';
+    }
+    return `<div class="sk-win"><div class="sk-col">${list}</div><div class="sk-det">${det}${fus}</div></div>`;
   }
   pauseHTML() {
     return `<div class="menu-col">
       <label>Musik <button class="sys-btn ghost" data-do="music">${isMusicOn() ? 'ON' : 'OFF'}</button></label>
       <label>Simpan progres <button class="sys-btn ghost" data-do="save">SIMPAN</button></label>
-      <div class="st-note">Kontrol: joystick kiri = gerak · geser kanan = kamera · ⚔ serang (tahan = kombo) · ⛨ PARRY tepat saat serangan mengenai = PERFECT PARRY · » DODGE (kebal) · ⇑ JUMP (2× = double jump). <b>Kombo:</b> ⚔⚔ lalu ⇑ = Rising Slash (lempar musuh ke udara) → ⚔⚔⚔ di udara = kombo udara + Plunge. Lompat juga bisa menghindari gelombang kejut di tanah. Merah = tidak bisa di-parry, harus dodge/lompat.</div>
+      <div class="st-note">Kontrol: joystick kiri = gerak · geser kanan = kamera · ⚔ serang (tahan = kombo) · ⛨ PARRY tepat saat serangan mengenai = PERFECT PARRY · » DODGE (kebal) · ⇑ JUMP (2× = double jump). <b>Kombo:</b> ⚔⚔ lalu ⇑ = Rising Slash (lempar musuh ke udara) → ⚔⚔⚔ di udara = kombo udara + Plunge. Lompat juga bisa menghindari gelombang kejut di tanah. Merah = tidak bisa di-parry, harus dodge/lompat. <b>Skill:</b> buka SK untuk memasang skill ke 4 slot; makin sering dipakai, mastery ★ naik. Dua skill ★MAX + Fragment of Origin = <b>Skill Fusion</b>.</div>
       <button class="sys-btn" data-do="resume">LANJUT</button>
+      ${this.game.trial ? '<button class="sys-btn ghost" data-do="leaveTrial">KELUAR DARI TRIAL</button>' : ''}
       <button class="sys-btn red" data-do="restart">ULANG DARI AWAL</button>
     </div>`;
   }
-  results(html) {
+  results(html, title = 'FLOOR CLEARED') {
     this.openWin = 'results';
-    this.el.winTitle.textContent = 'FLOOR CLEARED';
+    this.el.winTitle.textContent = title;
     this.el.winBody.innerHTML = html;
     this.el.win.classList.remove('hidden');
     this.el.winBody.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', () => this.doAction(b.dataset.do)));

@@ -194,7 +194,7 @@ export function buildViar() {
   part(rig.spine, capsule(0.15, 0.3), toon(0x1d2438), [0, 0.28, -0.01], [0, 0, 0], ol, [1.18, 1, 0.82]);
   part(rig.neck, cyl(0.075, 0.1, 0.1, 10, true), coatMat, [0, 0.02, -0.01], [0, 0, 0], 0.012);
   // glowing trim lines on coat (System blue)
-  const trim = glow(0x57c7ff, 1.8);
+  const trim = glow(0x57c7ff, 1.8, { unique: true }); rig.extras.trimMat = trim;
   const t1 = new THREE.Mesh(box(0.012, 0.42, 0.012), trim); t1.position.set(0.085, 0.27, 0.115); rig.spine.add(t1);
   const t2 = t1.clone(); t2.position.x = -0.085; rig.spine.add(t2);
   // belt

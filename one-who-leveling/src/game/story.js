@@ -39,8 +39,8 @@ export function introPages(g) {
         tint: 'gold', bubbles: [{ kind: 'think', t: '(…Mata itu. Sudah waktunya, ya.)', x: 40, y: 58, w: 26 }] },
     ] },
     { dark: true, layout: 'one', panels: [{
-      shot: { setup: () => { atStart(); viar(g, null, 4.2); }, frame: () => ({ ...frameRig(P.rig, { dist: 0.95, yaw: 0.12, h: 0.0, lookY: 0.005, fov: 11 }), bloom: 1.0, keyI: 0.8 }) },
-      fx: ['speed', 'glow', 'flash'], sound: ['origin', 'glint'], from: 'z',
+      shot: { setup: () => { atStart(); viar(g, null, 2.8); }, frame: () => ({ ...frameRig(P.rig, { dist: 0.95, yaw: 0.12, h: 0.0, lookY: 0.005, fov: 11 }), bloom: 0.6, keyI: 0.8 }) },
+      fx: ['speed', 'flash'], sound: ['origin', 'glint'], from: 'z',
       sfx: { t: 'VWOOONG', x: 76, y: 26, rot: -10, style: 'blue', size: 12 },
       bubbles: [{ kind: 'sys', who: 'ORIGIN SYSTEM', t: '[ Origin System aktif. ]\n[ Level Ceiling: TIDAK DITEMUKAN. ]', x: 5, y: 62, w: 36 }],
     }] },
@@ -194,4 +194,38 @@ export function npcTalk(g, n) {
     return sets[Math.min(i, sets.length - 1)];
   }
   return [[n.name, '…']];
+}
+
+// ---------------------------------------------------------------- Day 3: hidden job & fusion
+const viarSilver = (g, pose = null, eye = 2.4) => { poseRig(g.player.rig, pose); g.player.rig.extras.eyeMat.color.setRGB(0.92 * eye, 0.96 * eye, eye); };
+const PARRY_POSE = POSE_LIB.parry;
+
+export function mirrorJobPages(g) {
+  const P = g.player;
+  return [
+    { dark: true, layout: 'h2', panels: [
+      { art: 'system', sysTitle: 'HIDDEN CONDITION', sound: ['origin'], text: '[ 30 PERFECT PARRY beruntun ]\n[ Tanpa sekali pun terkena serangan ]\n\nSemua kondisi terpenuhi.' },
+      { from: 'r', shot: { setup: () => viar(g, PARRY_POSE, 1.6), frame: () => ({ ...frameRig(P.rig, { dist: 1.5, yaw: -0.5, h: -0.1, lookY: 0.05, fov: 32 }), keyI: 0.6 }) }, tint: 'blue', fx: ['glow'],
+        bubbles: [{ kind: 'think', t: 'Pedangku… memantulkan ayunan mereka. Seperti cermin.', x: 6, y: 8, w: 40 }] },
+    ] },
+    { dark: true, layout: 'one', panels: [{
+      shot: { setup: () => viarSilver(g, null, 2.4), frame: () => ({ ...frameRig(P.rig, { dist: 0.95, yaw: 0.12, h: 0.0, lookY: 0.005, fov: 11 }), bloom: 0.55, keyI: 0.8 }) },
+      fx: ['speed', 'flash'], sound: 'glint', sfx: { t: 'SHIIIING', x: 64, y: 70, rot: -8, size: 1.1 },
+      caption: ['HIDDEN JOB', 'MIRROR BLADE'],
+    }] },
+    { dark: true, layout: 'one', panels: [{ art: 'system', sysTitle: 'JOB CHANGE', sound: ['system'],
+      text: 'Swordsman  →  MIRROR BLADE\n\n• Jendela perfect parry +60 ms\n• Perfect parry memantulkan 150% damage serangan\n• Bayangan cermin ikut menebas setiap counter\n• SEN +10 · AGI +5' }] },
+  ];
+}
+
+export function fusionPages(g, sk, names) {
+  const P = g.player;
+  return [
+    { dark: true, layout: 'h2', panels: [
+      { art: 'system', sysTitle: 'SKILL FUSION', sound: ['origin'], text: `${names[0]}  +  ${names[1]}\n\n◆ Fragment of Origin dikonsumsi\n[ Struktur skill ditulis ulang… ]` },
+      { from: 'r', shot: { setup: () => viar(g, POSE_LIB.ready, 1.3), frame: () => ({ ...frameRig(P.rig, { dist: 1.5, yaw: 0.45, h: -0.1, lookY: -0.05, fov: 32 }), keyI: 0.6, bloom: 0.4 }) }, fx: ['speed'],
+        sfx: { t: 'VWOOOM', x: 60, y: 72, rot: 6, size: 0.9 } },
+    ] },
+    { dark: true, layout: 'one', panels: [{ art: 'system', sysTitle: 'SKILL BARU', sound: ['system'], fx: ['flash'], text: `${sk.name}\n\n${sk.desc}` }] },
+  ];
 }
