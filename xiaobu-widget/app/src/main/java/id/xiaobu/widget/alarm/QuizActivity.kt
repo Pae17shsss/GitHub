@@ -215,7 +215,9 @@ private fun QuizBody(onStopTest: () -> Unit) {
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
 
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        val wide = maxWidth >= 600.dp && maxWidth > maxHeight
+        val w = maxWidth
+        val h = maxHeight
+        val wide = w >= 600.dp && w > h
         if (wide) {
             Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                 Column(Modifier.weight(0.42f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -225,11 +227,11 @@ private fun QuizBody(onStopTest: () -> Unit) {
                     HacimiTalk(size = 120.dp)
                 }
                 Column(Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    QuestionArea(maxWidth * 0.58f)
+                    QuestionArea(w * 0.58f)
                 }
             }
         } else {
-            val compactH = maxHeight < 700.dp
+            val compactH = h < 700.dp
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(if (compactH) 10.dp else 14.dp),
@@ -238,7 +240,7 @@ private fun QuizBody(onStopTest: () -> Unit) {
                 Clock(now, big = !compactH)
                 ProgressSegments()
                 HacimiTalk(size = if (compactH) 76.dp else 92.dp)
-                QuestionArea(maxWidth)
+                QuestionArea(w)
             }
         }
     }
@@ -490,12 +492,13 @@ private fun Feedback(q: Question) {
 @Composable
 private fun DoneScreen(r: Result, onFinish: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
+        val small = maxHeight < 600.dp
         Column(
             Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Image(painterResource(R.drawable.hacimi_joy), contentDescription = "Hacimi", modifier = Modifier.size(if (maxHeight < 600.dp) 120.dp else 170.dp))
+            Image(painterResource(R.drawable.hacimi_joy), contentDescription = "Hacimi", modifier = Modifier.size(if (small) 120.dp else 170.dp))
             Text("早安！", color = Ink, fontSize = 52.sp, fontWeight = FontWeight.Black, fontFamily = FontFamily.Serif)
             Text("Selamat pagi! Alarm sudah mati ☀️", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
