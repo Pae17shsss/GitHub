@@ -1,0 +1,50 @@
+plugins { id 'com.android.application' }
+
+// release signing: keystore path/passwords come from android/keystore.properties (not in git)
+def ksFile = rootProject.file('keystore.properties')
+def ks = new Properties()
+if (ksFile.exists()) ks.load(new FileInputStream(ksFile))
+
+android {
+    namespace 'com.onewholeveling.game'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.onewholeveling.game'
+        minSdk 24
+        targetSdk 35
+        versionCode 4
+        versionName '0.4'
+    }
+    signingConfigs {
+        release {
+            if (ksFile.exists()) {
+                storeFile rootProject.file(ks['storeFile'])
+                storePassword ks['storePassword']
+                keyAlias ks['keyAlias']
+                keyPassword ks['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ksFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    // the web build (../dist) is bundled as app assets
+    sourceSets { main { assets.srcDirs = ['build/webassets'] } }
+}
+
+tasks.register('copyWeb', Copy) {
+    from('../../dist')
+    into('build/webassets/www')
+}
+preBuild.dependsOn('copyWeb')
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
