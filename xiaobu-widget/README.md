@@ -37,6 +37,30 @@ Latar transparan di iPhone memakai potongan screenshot wallpaper (cara standar d
 - Ketuk hanzi → kartu detail + suara Mandarin (TTS zh-TW), arti per huruf, tombol "Sudah hafal".
 - Mode tebak arti, pilihan level, bahasa arti (Indonesia/English), dan ganti kata otomatis.
 
+## Alarm kuis (Android)
+
+Tab **Alarm** di app: alarm yang baru bisa dimatikan setelah menjawab soal Mandarin dengan benar
+(default 10 soal, bisa 3–20). Soal diambil dari kosakata dan contoh kalimat Xiaobu
+(`assets/kalimat.json`, dibuat oleh `tools/export-data.mjs`).
+
+Jenis soal: arti kata, pilih hanzi, pilih pinyin + nada, arti kalimat, dan isi kata yang hilang
+dalam kalimat. Jawaban salah menambah 1 soal.
+
+Saat berbunyi:
+- Volume alarm dipaksa **maksimal** setiap detik (dikembalikan setelah selesai), menembus mode senyap/DND.
+- Sirene Xiaobu berulang (atau melodi / nada dering HP), **getar kuat** berulang.
+- Kuis muncul di atas layar kunci; tombol volume dan kembali dikunci.
+  Kalau kuis ditutup/ditinggal, Hacimi muncul di atas aplikasi lain dan kuis dibuka lagi.
+- Tetap terjadwal setelah HP restart; bisa berbunyi sebelum HP dibuka kuncinya.
+- Berhenti sendiri setelah 30/60/120 menit (bisa diatur "Tidak pernah").
+
+Persiapan sekali (daftar periksa di tab Alarm, ketuk tiap baris untuk membuka pengaturannya):
+notifikasi, alarm tepat waktu, notifikasi layar penuh, tampil di atas aplikasi lain,
+dan baterai **Tidak dibatasi** (penting di Samsung). Coba dengan tombol **Uji sekarang**.
+
+Batasan Android yang tidak bisa dilewati aplikasi apa pun: tombol power, Force Stop di
+Pengaturan, dan panggilan darurat tetap berfungsi. Di iPhone fitur ini tidak bisa dibuat.
+
 ## Build lokal
 
 Butuh Android SDK (platform 35) dan JDK 17.
