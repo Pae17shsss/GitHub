@@ -1,0 +1,413 @@
+// Stylized character models built from primitives + a procedural pose rig.
+// Every character faces +Z. Right hand side is -X.
+import * as THREE from 'three';
+import { toon, glow, outline } from '../engine/renderer.js';
+
+const capsule = (r, len) => new THREE.CapsuleGeometry(r, len, 3, 10);
+const sphere = (r, w = 12, h = 10) => new THREE.SphereGeometry(r, w, h);
+const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+const cone = (r, h, s = 8) => new THREE.ConeGeometry(r, h, s);
+const cyl = (rt, rb, h, s = 10, open = false) => new THREE.CylinderGeometry(rt, rb, h, s, 1, open);
+
+function part(parent, geo, mat, pos = [0, 0, 0], rot = [0, 0, 0], ol = 0.025, scale) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(...pos); m.rotation.set(...rot);
+  if (scale) m.scale.set(...scale);
+  if (ol) outline(m, ol);
+  parent.add(m);
+  return m;
+}
+const group = (parent, pos = [0, 0, 0]) => { const g = new THREE.Group(); g.position.set(...pos); parent.add(g); return g; };
+
+/**
+ * Generic humanoid rig.
+ * p: { legU, legL, torso, head, shoulderW, hipW, armU, armL, limbR, bodyR, colors{skin, top, bottom, boots}, ol }
+ */
+export function humanoid(p) {
+  const root = new THREE.Group();
+  const body = group(root);
+  const legLen = p.legU + p.legL + 0.06;
+  const hips = group(body, [0, legLen, 0]);
+  const ol = p.ol ?? 0.022;
+  const c = p.colors;
+
+  part(hips, capsule(p.bodyR * 0.95, 0.08), toon(c.bottom), [0, 0.02, 0], [0, 0, Math.PI / 2], ol, [1, 1, 0.75]);
+  const spine = group(hips, [0, 0.06, 0]);
+  const chest = part(spine, capsule(p.bodyR, p.torso * 0.75), toon(c.top), [0, p.torso * 0.5, 0], [0, 0, 0], ol, [1.12, 1, 0.78]);
+  const neck = group(spine, [0, p.torso + 0.02, 0]);
+  const head = group(neck, [0, p.head * 1.05, 0]);
+  part(head, sphere(p.head), toon(c.skin), [0, 0, 0], [0, 0, 0], ol, [0.92, 1.05, 0.98]);
+
+  const mkArm = (side) => {
+    const sh = group(spine, [side * p.shoulderW, p.torso * 0.88, 0]);
+    part(sh, capsule(p.limbR * 1.05, p.armU - p.limbR), toon(c.sleeve ?? c.top), [0, -p.armU / 2, 0], [0, 0, 0], ol);
+    const el = group(sh, [0, -p.armU, 0]);
+    part(el, capsule(p.limbR * 0.9, p.armL - p.limbR), toon(c.forearm ?? c.skin), [0, -p.armL / 2, 0], [0, 0, 0], ol);
+    const wr = group(el, [0, -p.armL, 0]);
+    part(wr, sphere(p.limbR * 1.15, 8, 6), toon(c.hand ?? c.skin), [0, -0.03, 0], [0, 0, 0], ol);
+    return { sh, el, wr };
+  };
+  const mkLeg = (side) => {
+    const hip = group(hips, [side * p.hipW, 0, 0]);
+    part(hip, capsule(p.limbR * 1.25, p.legU - p.limbR), toon(c.bottom), [0, -p.legU / 2, 0], [0, 0, 0], ol);
+    const kn = group(hip, [0, -p.legU, 0]);
+    part(kn, capsule(p.limbR * 1.05, p.legL - p.limbR), toon(c.boots ?? c.bottom), [0, -p.legL / 2, 0], [0, 0, 0], ol);
+    part(kn, box(p.limbR * 2.2, p.limbR * 1.4, p.limbR * 4), toon(c.boots ?? c.bottom), [0, -p.legL - 0.02, p.limbR * 0.9], [0, 0, 0], ol);
+    return { hip, kn };
+  };
+  const armL = mkArm(1), armR = mkArm(-1), legL = mkLeg(1), legR = mkLeg(-1);
+  const rig = {
+    root, body, hips, spine, neck, head, chest,
+    shL: armL.sh, elL: armL.el, wrL: armL.wr, shR: armR.sh, elR: armR.el, wrR: armR.wr,
+    hipL: legL.hip, knL: legL.kn, hipR: legR.hip, knR: legR.kn,
+    baseY: legLen, extras: {},
+  };
+  return rig;
+}
+
+// ------------------------------------------------------------------
+// Pose system: a pose is { joint: [x,y,z] } (bodyY = number offset)
+// ------------------------------------------------------------------
+const JOINTS = ['body', 'spine', 'neck', 'shL', 'shR', 'elL', 'elR', 'wrL', 'wrR', 'hipL', 'hipR', 'knL', 'knR'];
+const Z3 = [0, 0, 0];
+export function blankPose() { const p = { bodyY: 0 }; for (const j of JOINTS) p[j] = [0, 0, 0]; return p; }
+export function lerpPose(a, b, t, out = blankPose()) {
+  for (const j of JOINTS) {
+    const x = a[j] || Z3, y = b[j] || x;
+    out[j][0] = x[0] + (y[0] - x[0]) * t; out[j][1] = x[1] + (y[1] - x[1]) * t; out[j][2] = x[2] + (y[2] - x[2]) * t;
+  }
+  out.bodyY = (a.bodyY || 0) + ((b.bodyY ?? a.bodyY ?? 0) - (a.bodyY || 0)) * t;
+  return out;
+}
+const ease = (t) => t * t * (3 - 2 * t);
+/** keys: [[t, pose, easeFn?], ...] where missing joints inherit from base */
+export function samplePose(keys, t, base, out) {
+  let i = 0;
+  while (i < keys.length - 1 && keys[i + 1][0] <= t) i++;
+  const k0 = keys[i], k1 = keys[Math.min(i + 1, keys.length - 1)];
+  const span = k1[0] - k0[0];
+  const lt = span > 0 ? Math.min(1, Math.max(0, (t - k0[0]) / span)) : 1;
+  const e = (k1[2] || ease)(lt);
+  const a = fill(k0[1], base), b = fill(k1[1], base);
+  return lerpPose(a, b, e, out);
+}
+function fill(p, base) {
+  // merges a sparse pose over the base pose (base changes per frame, so no caching of result)
+  const o = { bodyY: p.bodyY ?? base.bodyY };
+  for (const j of JOINTS) o[j] = p[j] || base[j];
+  return o;
+}
+export function applyPose(rig, p) {
+  rig.body.rotation.set(p.body[0], p.body[1], p.body[2]);
+  rig.body.position.y = p.bodyY;
+  for (const j of JOINTS) {
+    if (j === 'body') continue;
+    const n = rig[j]; if (!n) continue;
+    const v = p[j]; n.rotation.set(v[0], v[1], v[2]);
+  }
+}
+/** Locomotion base pose from speed (0..1) and gait phase. */
+export function locomotion(out, phase, speed, t, style = {}) {
+  const s = Math.min(1, speed);
+  const sw = Math.sin(phase), sw2 = Math.cos(phase);
+  const breathe = Math.sin(t * 2.2) * 0.03 * (1 - s);
+  const hunch = style.hunch || 0;
+  out.body[0] = 0.12 * s + hunch * 0.3; out.body[1] = 0; out.body[2] = 0;
+  out.bodyY = Math.abs(sw) * 0.07 * s - 0.03 * s + breathe * 0.3;
+  out.spine[0] = 0.08 * s + breathe + hunch; out.spine[1] = sw * 0.18 * s; out.spine[2] = 0;
+  out.neck[0] = -0.08 * s - hunch * 0.6; out.neck[1] = -sw * 0.1 * s; out.neck[2] = 0;
+  out.hipL[0] = -sw * 0.85 * s; out.hipL[1] = 0; out.hipL[2] = 0.03;
+  out.hipR[0] = sw * 0.85 * s; out.hipR[1] = 0; out.hipR[2] = -0.03;
+  out.knL[0] = Math.max(0, -sw2) * 1.25 * s + 0.05; out.knL[1] = out.knL[2] = 0;
+  out.knR[0] = Math.max(0, sw2) * 1.25 * s + 0.05; out.knR[1] = out.knR[2] = 0;
+  out.shL[0] = sw * 0.75 * s + breathe; out.shL[1] = 0; out.shL[2] = 0.12 + 0.05 * s;
+  out.elL[0] = -0.25 - 0.55 * s; out.elL[1] = out.elL[2] = 0;
+  out.wrL[0] = out.wrL[1] = out.wrL[2] = 0;
+  const armR = style.weaponArm ? 0.35 : 0.75;
+  out.shR[0] = -sw * armR * s - breathe + (style.weaponArm ? 0.1 : 0); out.shR[1] = 0; out.shR[2] = -0.14 - 0.05 * s;
+  out.elR[0] = -0.3 - 0.4 * s; out.elR[1] = out.elR[2] = 0;
+  out.wrR[0] = style.wristR ?? 0; out.wrR[1] = 0; out.wrR[2] = 0;
+  if (style.armsForward) { // claw creatures
+    out.shL[0] -= 0.7; out.shR[0] -= 0.7; out.elL[0] -= 0.4; out.elR[0] -= 0.4;
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------
+// Weapons
+// ------------------------------------------------------------------
+export function makeSword(opts = {}) {
+  const g = new THREE.Group();
+  const len = opts.len ?? 1.05, w = opts.width ?? 0.075;
+  const bladeMat = toon(opts.blade ?? 0xcfdcec);
+  const blade = part(g, box(0.018, w, len), bladeMat, [0, 0, 0.14 + len / 2], [0, 0, 0], 0.012);
+  // tip
+  part(g, cone(w * 0.72, 0.16, 4), bladeMat, [0, 0, 0.14 + len + 0.07], [Math.PI / 2, Math.PI / 4, 0], 0.012, [0.35, 1, 1]);
+  const edge = new THREE.Mesh(box(0.022, 0.012, len * 0.96), glow(opts.edge ?? 0x6fd4ff, opts.edgeI ?? 2.4));
+  edge.position.set(0, w / 2 + 0.002, 0.14 + len / 2); g.add(edge);
+  part(g, box(0.05, 0.24, 0.05), toon(opts.guard ?? 0x1b2233), [0, 0, 0.12], [0, 0, 0], 0.012);
+  part(g, cyl(0.025, 0.025, 0.2, 6), toon(opts.grip ?? 0x0b0d14), [0, 0, 0.0], [Math.PI / 2, 0, 0], 0.01);
+  if (opts.gem !== false) {
+    const gem = new THREE.Mesh(sphere(0.03, 6, 5), glow(opts.edge ?? 0x6fd4ff, 3)); gem.position.set(0, 0, 0.12); g.add(gem);
+  }
+  g.userData = { blade, edge, length: len };
+  return g;
+}
+
+// ------------------------------------------------------------------
+// Mah Mate Viar
+// ------------------------------------------------------------------
+export function buildViar() {
+  const rig = humanoid({
+    legU: 0.46, legL: 0.44, torso: 0.5, head: 0.135, shoulderW: 0.19, hipW: 0.095,
+    armU: 0.3, armL: 0.29, limbR: 0.048, bodyR: 0.14,
+    colors: { skin: 0xf3cfb0, top: 0x161c2c, bottom: 0x141824, boots: 0x07080d, sleeve: 0x1a2236, forearm: 0x1a2236, hand: 0x0c0e15 },
+  });
+  const ol = 0.022;
+  // hair: black with deep-blue sheen, swept spikes
+  const hairMat = toon(0x0b0e18);
+  part(rig.head, sphere(0.145, 12, 10), hairMat, [0, 0.03, -0.015], [0, 0, 0], ol, [1.02, 0.95, 1.05]);
+  const spikes = [
+    [0, 0.12, -0.08, -2.2, 0, 0, 0.06, 0.22], [0.08, 0.1, -0.06, -2.0, 0, -0.5, 0.05, 0.2], [-0.08, 0.1, -0.06, -2.0, 0, 0.5, 0.05, 0.2],
+    [0.05, 0.12, 0.06, -0.9, 0, -0.3, 0.05, 0.17], [-0.05, 0.12, 0.07, -0.8, 0, 0.35, 0.05, 0.17], [0, 0.14, 0.02, -1.4, 0, 0, 0.055, 0.2],
+    [0.12, 0.0, -0.02, -1.6, 0, -1.1, 0.04, 0.14], [-0.12, 0.0, -0.02, -1.6, 0, 1.1, 0.04, 0.14],
+    [0.04, 0.06, 0.13, -0.35, 0, -0.2, 0.035, 0.14], [-0.035, 0.07, 0.13, -0.3, 0, 0.25, 0.035, 0.13],
+  ];
+  for (const [x, y, z, rx, ry, rz, r, h] of spikes) part(rig.head, cone(r, h, 5), hairMat, [x, y, z], [rx, ry, rz], 0.012);
+  // eyes (glow when System is active)
+  const eyeMat = glow(0x7fe3ff, 2.6, { unique: true });
+  const eyeL = new THREE.Mesh(box(0.035, 0.014, 0.01), eyeMat); eyeL.position.set(0.05, 0.0, 0.128); rig.head.add(eyeL);
+  const eyeR = eyeL.clone(); eyeR.position.x = -0.05; rig.head.add(eyeR);
+  rig.extras.eyeMat = eyeMat;
+  // long hunter coat: back + sides, open front, swings with motion
+  const coatMat = toon(0x1d2438, { unique: true });
+  coatMat.side = THREE.DoubleSide;
+  const coatPivot = group(rig.hips, [0, 0.06, 0]);
+  const coat = part(coatPivot, new THREE.CylinderGeometry(0.17, 0.29, 0.66, 12, 1, true, 0.75, Math.PI * 2 - 1.5).translate(0, -0.3, 0), coatMat, [0, 0, -0.01], [0, 0, 0], 0.012);
+  rig.extras.coat = coatPivot;
+  // coat upper (shoulders) + collar
+  part(rig.spine, capsule(0.15, 0.3), toon(0x1d2438), [0, 0.28, -0.01], [0, 0, 0], ol, [1.18, 1, 0.82]);
+  part(rig.neck, cyl(0.075, 0.1, 0.1, 10, true), coatMat, [0, 0.02, -0.01], [0, 0, 0], 0.012);
+  // glowing trim lines on coat (System blue)
+  const trim = glow(0x57c7ff, 1.8);
+  const t1 = new THREE.Mesh(box(0.012, 0.42, 0.012), trim); t1.position.set(0.085, 0.27, 0.115); rig.spine.add(t1);
+  const t2 = t1.clone(); t2.position.x = -0.085; rig.spine.add(t2);
+  // belt
+  part(rig.hips, cyl(0.15, 0.15, 0.05, 12), toon(0x2b2116), [0, 0.07, 0], [0, 0, 0], 0.01, [1, 1, 0.8]);
+  // scarf tail
+  // shoulder guard (right)
+  part(rig.shR, sphere(0.075, 8, 6), toon(0x262f47), [-0.02, -0.02, 0], [0, 0, 0], 0.014, [1.1, 0.8, 1]);
+  // sword
+  const sword = makeSword({ len: 1.0 });
+  sword.position.set(0, -0.04, 0.0);
+  rig.wrR.add(sword);
+  rig.extras.sword = sword;
+  rig.root.scale.setScalar(1.12);
+  return rig;
+}
+
+// ------------------------------------------------------------------
+// Enemies
+// ------------------------------------------------------------------
+export function buildGloomling() {
+  const rig = humanoid({
+    legU: 0.2, legL: 0.2, torso: 0.3, head: 0.17, shoulderW: 0.14, hipW: 0.08,
+    armU: 0.26, armL: 0.26, limbR: 0.04, bodyR: 0.15,
+    colors: { skin: 0x3a2f52, top: 0x2b2340, bottom: 0x221b33, boots: 0x18121f, hand: 0x15101c },
+  });
+  const ol = 0.02;
+  const eye = glow(0xffd23f, 3);
+  const e1 = new THREE.Mesh(sphere(0.04, 8, 6), eye); e1.position.set(0.06, 0.02, 0.14); e1.scale.set(1.2, 0.6, 0.6); rig.head.add(e1);
+  const e2 = e1.clone(); e2.position.x = -0.06; rig.head.add(e2);
+  const skin = toon(0x3a2f52);
+  part(rig.head, cone(0.06, 0.22, 5), skin, [0.15, 0.08, -0.02], [0, 0, -1.1], 0.015);
+  part(rig.head, cone(0.06, 0.22, 5), skin, [-0.15, 0.08, -0.02], [0, 0, 1.1], 0.015);
+  // grin
+  const mouth = new THREE.Mesh(box(0.12, 0.012, 0.01), glow(0xff6a3d, 2)); mouth.position.set(0, -0.07, 0.15); rig.head.add(mouth);
+  // claws
+  const claw = toon(0xd9d0c0);
+  for (const wr of [rig.wrL, rig.wrR]) for (let i = -1; i <= 1; i++) part(wr, cone(0.015, 0.11, 4), claw, [i * 0.025, -0.08, 0.02], [Math.PI, 0, 0], 0.008);
+  // spine ridge
+  for (let i = 0; i < 3; i++) part(rig.spine, cone(0.03, 0.1, 4), toon(0x5a3f7a), [0, 0.1 + i * 0.09, -0.13], [-0.9, 0, 0], 0.01);
+  rig.extras.style = { hunch: 0.35, armsForward: true };
+  rig.root.scale.setScalar(1.15);
+  return rig;
+}
+
+export function buildGrunt() {
+  const bone = 0xd8cfb8;
+  const rig = humanoid({
+    legU: 0.42, legL: 0.42, torso: 0.48, head: 0.13, shoulderW: 0.2, hipW: 0.1,
+    armU: 0.3, armL: 0.28, limbR: 0.03, bodyR: 0.12,
+    colors: { skin: bone, top: 0x5b4a3a, bottom: 0x3a3029, boots: 0x2a221c, sleeve: bone, forearm: bone, hand: bone },
+  });
+  const ol = 0.02;
+  // ribcage over chest
+  const ribs = toon(bone);
+  for (let i = 0; i < 4; i++) part(rig.spine, new THREE.TorusGeometry(0.11 - i * 0.008, 0.016, 5, 12, Math.PI * 1.4), ribs, [0, 0.2 + i * 0.07, 0.02], [Math.PI / 2, 0, -Math.PI * 0.2 + Math.PI], 0.008);
+  // helmet
+  part(rig.head, new THREE.SphereGeometry(0.14, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), toon(0x4b4f59), [0, 0.02, 0], [0, 0, 0], ol);
+  part(rig.head, box(0.3, 0.03, 0.3), toon(0x3b3f48), [0, 0.02, 0], [0, 0, 0], 0.01);
+  const eye = glow(0xff3344, 3);
+  const e1 = new THREE.Mesh(sphere(0.022, 6, 5), eye); e1.position.set(0.045, -0.01, 0.115); rig.head.add(e1);
+  const e2 = e1.clone(); e2.position.x = -0.045; rig.head.add(e2);
+  // rusty sword
+  const sword = makeSword({ len: 0.78, blade: 0x8a7d6b, edge: 0xff5544, edgeI: 0.9, guard: 0x3a2a1f, gem: false, width: 0.08 });
+  rig.wrR.add(sword); rig.extras.sword = sword;
+  // round shield on left forearm
+  const shield = part(rig.elL, cyl(0.22, 0.22, 0.04, 14), toon(0x5a3b22), [0.06, -0.2, 0.04], [0, 0, Math.PI / 2], 0.015);
+  part(shield, new THREE.TorusGeometry(0.22, 0.02, 5, 16), toon(0x6d6f78), [0, 0, 0], [Math.PI / 2, 0, 0], 0.008);
+  part(shield, sphere(0.05, 8, 6), toon(0x6d6f78), [0, 0.03, 0], [0, 0, 0], 0.008);
+  rig.extras.style = { weaponArm: true, wristR: 1.9 };
+  rig.root.scale.setScalar(1.08);
+  return rig;
+}
+
+export function buildHound() {
+  // quadruped rig
+  const root = new THREE.Group();
+  const body = group(root, [0, 0.62, 0]);
+  const fur = toon(0x2f2f38), dark = toon(0x1c1c22);
+  const ol = 0.022;
+  const torso = part(body, capsule(0.2, 0.55), fur, [0, 0, 0], [Math.PI / 2, 0, 0], ol, [1, 1, 0.9]);
+  // ember cracks
+  const ember = glow(0xff6a1a, 2.4);
+  for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(box(0.012, 0.18, 0.012), ember); c.position.set((i % 2 ? 1 : -1) * 0.17, 0.05, -0.25 + i * 0.16); c.rotation.z = i % 2 ? 0.5 : -0.5; body.add(c); }
+  const neck = group(body, [0, 0.12, 0.38]);
+  const head = group(neck, [0, 0.08, 0.12]);
+  part(head, box(0.24, 0.2, 0.26), fur, [0, 0, 0], [0, 0, 0], ol);
+  part(head, box(0.15, 0.12, 0.2), dark, [0, -0.03, 0.2], [0, 0, 0], ol);
+  part(head, cone(0.05, 0.14, 4), fur, [0.08, 0.14, -0.04], [-0.3, 0, -0.2], 0.012);
+  part(head, cone(0.05, 0.14, 4), fur, [-0.08, 0.14, -0.04], [-0.3, 0, 0.2], 0.012);
+  const eye = glow(0xff3322, 3.2);
+  const e1 = new THREE.Mesh(box(0.05, 0.02, 0.01), eye); e1.position.set(0.07, 0.04, 0.131); head.add(e1);
+  const e2 = e1.clone(); e2.position.x = -0.07; head.add(e2);
+  const jaw = group(head, [0, -0.08, 0.05]);
+  part(jaw, box(0.13, 0.04, 0.2), dark, [0, -0.02, 0.1], [0, 0, 0], 0.012);
+  // fangs
+  for (const x of [-0.04, 0.04]) part(jaw, cone(0.012, 0.05, 4), toon(0xeeeeee), [x, 0.02, 0.18], [0, 0, 0], 0);
+  const legs = [];
+  for (const [x, z] of [[0.13, 0.28], [-0.13, 0.28], [0.13, -0.28], [-0.13, -0.28]]) {
+    const hip = group(body, [x, -0.05, z]);
+    part(hip, capsule(0.05, 0.22), fur, [0, -0.15, 0], [0, 0, 0], ol);
+    const kn = group(hip, [0, -0.3, 0]);
+    part(kn, capsule(0.035, 0.22), dark, [0, -0.13, 0], [0, 0, 0], ol);
+    legs.push({ hip, kn });
+  }
+  const tail = group(body, [0, 0.08, -0.45]);
+  part(tail, cone(0.06, 0.4, 5), fur, [0, 0, -0.18], [-Math.PI / 2 - 0.4, 0, 0], 0.012);
+  root.scale.setScalar(1.25);
+  return { root, body, neck, head, jaw, legs, tail, quad: true, baseY: 0.62, extras: {} };
+}
+
+export function animateHound(r, phase, speed, t, action) {
+  const s = Math.min(1, speed);
+  const sw = Math.sin(phase);
+  r.body.position.y = r.baseY + Math.abs(Math.sin(phase)) * 0.06 * s;
+  r.body.rotation.x = Math.sin(phase * 2) * 0.05 * s;
+  const [fl, fr, bl, br] = r.legs;
+  fl.hip.rotation.x = -sw * 0.9 * s; br.hip.rotation.x = -sw * 0.9 * s;
+  fr.hip.rotation.x = sw * 0.9 * s; bl.hip.rotation.x = sw * 0.9 * s;
+  for (const l of r.legs) l.kn.rotation.x = Math.max(0, -l.hip.rotation.x) * 0.8 + 0.1;
+  r.tail.rotation.y = Math.sin(t * 6) * 0.3;
+  r.neck.rotation.x = 0.1 * s; r.jaw.rotation.x = 0.05;
+  if (action) {
+    const { name, t: at } = action;
+    if (name === 'windup') { r.body.rotation.x = -0.25 * Math.min(1, at * 3); r.body.position.y -= 0.12 * Math.min(1, at * 3); r.jaw.rotation.x = 0.5; r.neck.rotation.x = -0.3; }
+    if (name === 'attack') { r.body.rotation.x = 0.2; r.jaw.rotation.x = at < 0.5 ? 0.6 : 0.05; r.neck.rotation.x = 0.4; for (const l of r.legs) l.hip.rotation.x = at < 0.5 ? -0.9 : 0.6; }
+    if (name === 'hurt' || name === 'stagger') { r.body.rotation.z = Math.sin(at * 20) * 0.1; r.neck.rotation.x = -0.3; }
+    if (name === 'groggy') { r.body.position.y = r.baseY - 0.3; for (const l of r.legs) { l.hip.rotation.x = -1.2; l.kn.rotation.x = 2; } r.neck.rotation.x = 0.6; }
+  }
+}
+
+export function buildWarden() {
+  const rig = humanoid({
+    legU: 0.42, legL: 0.4, torso: 0.62, head: 0.13, shoulderW: 0.32, hipW: 0.14,
+    armU: 0.36, armL: 0.36, limbR: 0.085, bodyR: 0.26,
+    colors: { skin: 0x7a6158, top: 0x3a3f4f, bottom: 0x2b2a31, boots: 0x1b1b21, sleeve: 0x7a6158, forearm: 0x4a4f5f, hand: 0x5a4a44 },
+    ol: 0.03,
+  });
+  const iron = toon(0x474d5e), dark = toon(0x23252e);
+  const ol = 0.03;
+  // massive pauldrons
+  part(rig.shL, sphere(0.17, 10, 8), iron, [0.04, 0.02, 0], [0, 0, 0], ol, [1.2, 0.9, 1.1]);
+  part(rig.shR, sphere(0.17, 10, 8), iron, [-0.04, 0.02, 0], [0, 0, 0], ol, [1.2, 0.9, 1.1]);
+  for (const [s, sh] of [[1, rig.shL], [-1, rig.shR]]) for (let i = 0; i < 3; i++) part(sh, cone(0.04, 0.16, 5), dark, [s * (0.05 + i * 0.06), 0.15, -0.02], [0, 0, -s * 0.4], 0.012);
+  // iron mask with single eye
+  part(rig.head, box(0.26, 0.28, 0.26), iron, [0, 0.02, 0], [0, 0, 0], ol);
+  const eye = new THREE.Mesh(sphere(0.035, 8, 6), glow(0xffa024, 3.4)); eye.position.set(0, 0.03, 0.135); rig.head.add(eye);
+  rig.extras.eye = eye;
+  // chains wrapped around arms & chest
+  const chainMat = toon(0x8c8f99);
+  const link = new THREE.TorusGeometry(0.04, 0.012, 4, 8);
+  for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(link, chainMat); m.position.set(Math.sin(i * 0.7) * 0.26, 0.1 + i * 0.06, Math.cos(i * 0.7) * 0.2); m.rotation.set(i % 2 ? Math.PI / 2 : 0, i * 0.7, 0); rig.spine.add(m); }
+  for (const el of [rig.elL, rig.elR]) for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(link, chainMat); m.position.set(0, -0.08 - i * 0.07, 0); m.rotation.set(i % 2 ? Math.PI / 2 : 0, 0, 0); m.scale.setScalar(1.6); el.add(m); }
+  // giant chained hammer
+  const hammer = new THREE.Group();
+  part(hammer, cyl(0.035, 0.035, 1.3, 6), toon(0x2a2018), [0, 0, 0.55], [Math.PI / 2, 0, 0], 0.015);
+  const head = part(hammer, box(0.34, 0.34, 0.5), iron, [0, 0, 1.25], [0, 0, 0], 0.03);
+  part(head, box(0.36, 0.06, 0.52), glow(0xffa024, 1.6), [0, 0, 0], [0, 0, 0], 0);
+  rig.wrR.add(hammer); rig.extras.sword = hammer;
+  rig.extras.style = { weaponArm: true, wristR: 1.6 };
+  rig.root.scale.setScalar(1.95);
+  return rig;
+}
+
+export function buildIgnar() {
+  const rig = humanoid({
+    legU: 0.46, legL: 0.44, torso: 0.6, head: 0.13, shoulderW: 0.27, hipW: 0.12,
+    armU: 0.34, armL: 0.32, limbR: 0.07, bodyR: 0.21,
+    colors: { skin: 0x2a0f14, top: 0x2b0d12, bottom: 0x1a0a0e, boots: 0x14070a, sleeve: 0x3a1218, forearm: 0x2b0d12, hand: 0x1a0a0e },
+    ol: 0.028,
+  });
+  const ol = 0.028;
+  const armor = toon(0x3a1218), gold = toon(0xb58a3a), black = toon(0x12080b);
+  // helm with horns
+  part(rig.head, box(0.26, 0.3, 0.28), armor, [0, 0.03, 0], [0, 0, 0], ol);
+  part(rig.head, box(0.27, 0.03, 0.29), gold, [0, 0.09, 0], [0, 0, 0], 0.01);
+  for (const s of [1, -1]) {
+    const h1 = part(rig.head, cone(0.05, 0.34, 6), black, [s * 0.16, 0.16, -0.02], [0, 0, -s * 0.9], 0.015);
+    part(h1, cone(0.03, 0.18, 6), black, [0, 0.2, 0], [0, 0, s * 0.8], 0.012);
+  }
+  const visor = new THREE.Mesh(box(0.2, 0.025, 0.02), glow(0xff2a2a, 3.6, { unique: true }));
+  visor.position.set(0, 0.03, 0.145); rig.head.add(visor); rig.extras.visor = visor;
+  // chest plate & pauldrons
+  part(rig.spine, box(0.46, 0.4, 0.32), armor, [0, 0.38, 0.02], [0, 0, 0], ol);
+  part(rig.spine, box(0.1, 0.36, 0.02), gold, [0, 0.38, 0.185], [0, 0, 0], 0.01);
+  const core = new THREE.Mesh(sphere(0.05, 8, 6), glow(0xff3a20, 3.2, { unique: true })); core.position.set(0, 0.45, 0.19); rig.spine.add(core); rig.extras.core = core;
+  for (const [s, sh] of [[1, rig.shL], [-1, rig.shR]]) {
+    part(sh, sphere(0.15, 10, 8), armor, [s * 0.03, 0.03, 0], [0, 0, 0], ol, [1.25, 0.85, 1.1]);
+    part(sh, box(0.2, 0.025, 0.2), gold, [s * 0.04, 0.1, 0], [0, 0, -s * 0.3], 0.01);
+  }
+  // fauld (armored skirt)
+  const skirtMat = toon(0x2b0d12, { unique: true }); skirtMat.side = THREE.DoubleSide;
+  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.33, 0.45, 10, 1, true).translate(0, -0.22, 0), skirtMat);
+  outline(skirt, 0.015); rig.hips.add(skirt);
+  // cape
+  const capeMat = toon(0x7a0f1c, { unique: true }); capeMat.side = THREE.DoubleSide;
+  const capePivot = group(rig.spine, [0, 0.58, -0.17]);
+  const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 1.25, 1, 4).translate(0, -0.62, 0), capeMat);
+  outline(cape, 0.01); capePivot.add(cape); rig.extras.coat = capePivot;
+  // greatsword with crimson runes
+  const sword = makeSword({ len: 1.75, width: 0.16, blade: 0x30262a, edge: 0xff2a2a, edgeI: 3, guard: 0xb58a3a, grip: 0x14070a });
+  for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(box(0.024, 0.05, 0.06), glow(0xff4a20, 3)); r.position.set(0, 0, 0.35 + i * 0.28); sword.add(r); }
+  rig.wrR.add(sword); rig.extras.sword = sword;
+  rig.extras.style = { weaponArm: true, wristR: 1.7 };
+  rig.root.scale.setScalar(2.45);
+  return rig;
+}
+
+// small blob shadow used under every actor (cheaper than shadow maps on phones)
+let shadowTex;
+export function blobShadow(radius = 0.6) {
+  if (!shadowTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'); const grd = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(0,0,0,.75)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+    shadowTex = new THREE.CanvasTexture(c);
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.02; m.renderOrder = 1;
+  return m;
+}

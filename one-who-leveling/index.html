@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#04060c" />
+  <title>One Who Leveling</title>
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div id="game"></div>
+  <div id="flash"></div>
+  <div id="vignette"></div>
+  <div id="dmg-layer"></div>
+
+  <!-- ============ HUD ============ -->
+  <div id="hud" class="hidden">
+    <div id="hud-top-left">
+      <div class="plate">
+        <div class="plate-row">
+          <span id="hud-lv" class="lv">Lv.1</span>
+          <span class="pname">Mah Mate Viar</span>
+          <span id="hud-job" class="job">Swordsman</span>
+        </div>
+        <div class="bar hp"><i id="hp-fill"></i><b id="hp-ghost"></b><span id="hp-text">100/100</span></div>
+        <div class="bar mp"><i id="mp-fill"></i><span id="mp-text">60/60</span></div>
+        <div class="bar exp"><i id="exp-fill"></i></div>
+      </div>
+      <div id="quest" class="sys-mini"></div>
+    </div>
+
+    <div id="hud-top-right">
+      <div id="gold" class="chip">◈ <span id="gold-n">0</span> G</div>
+      <button class="ibtn" data-ui="status" title="Status">ST<em id="pts-badge" class="badge hidden">!</em></button>
+      <button class="ibtn" data-ui="inventory" title="Inventory">INV</button>
+      <button class="ibtn" data-ui="skills" title="Skill">SK</button>
+      <button class="ibtn" data-ui="pause" title="Menu">II</button>
+    </div>
+
+    <div id="boss-bar" class="hidden">
+      <div id="boss-name">BOSS</div>
+      <div class="bar boss"><i id="boss-fill"></i><b id="boss-ghost"></b></div>
+      <div class="bar posture"><i id="boss-posture"></i></div>
+    </div>
+
+    <div id="combo" class="hidden"><span id="combo-n">0</span><small>HIT</small></div>
+
+    <!-- action buttons (right) -->
+    <div id="pad">
+      <button class="act big" data-act="attack"><span>⚔</span></button>
+      <button class="act parry" data-act="parry"><span>⛨</span><small>PARRY</small></button>
+      <button class="act dodge" data-act="dodge"><span>»</span><small>DODGE</small></button>
+      <button class="act jump" data-act="jump"><span>⇑</span><small>JUMP</small></button>
+      <button class="act skill" data-act="skill0" data-slot="0"><span class="ic"></span><i class="cd"></i><em class="cdt"></em></button>
+      <button class="act skill" data-act="skill1" data-slot="1"><span class="ic"></span><i class="cd"></i><em class="cdt"></em></button>
+      <button class="act skill" data-act="skill2" data-slot="2"><span class="ic"></span><i class="cd"></i><em class="cdt"></em></button>
+      <button class="act skill" data-act="skill3" data-slot="3"><span class="ic"></span><i class="cd"></i><em class="cdt"></em></button>
+      <button class="act potion" data-act="potion"><span>✚</span><em id="potion-n">3</em><i class="cd"></i></button>
+    </div>
+
+    <div id="joy-base" class="hidden"><div id="joy-knob"></div></div>
+  </div>
+
+  <!-- System notifications -->
+  <div id="sys-stack"></div>
+  <div id="banner" class="hidden"></div>
+  <div id="callout"></div>
+
+  <!-- Windows -->
+  <div id="window" class="hidden">
+    <div class="sys-win">
+      <div class="sys-head"><span id="win-title">STATUS</span><button class="x" data-ui="close">✕</button></div>
+      <div id="win-body"></div>
+    </div>
+  </div>
+
+  <!-- Dialogue -->
+  <div id="dialog" class="hidden">
+    <div class="dlg-box">
+      <div id="dlg-name"></div>
+      <div id="dlg-text"></div>
+      <div class="dlg-next">▼</div>
+    </div>
+  </div>
+
+  <!-- Title screen -->
+  <div id="title">
+    <div class="title-bg"></div>
+    <div class="title-inner">
+      <div class="title-sub">[ ORIGIN SYSTEM ]</div>
+      <h1>ONE WHO<br/><span>LEVELING</span></h1>
+      <div class="title-tag">Hanya satu orang yang benar-benar bisa naik level.</div>
+      <button id="btn-start" class="sys-btn">MULAI</button>
+      <button id="btn-continue" class="sys-btn ghost hidden">LANJUTKAN</button>
+      <div class="title-opts">
+        <label>Grafis
+          <select id="opt-quality">
+            <option value="low">Rendah</option>
+            <option value="medium" selected>Sedang</option>
+            <option value="high">Tinggi</option>
+          </select>
+        </label>
+      </div>
+      <div class="title-foot">v0.1 · Lantai 1: Hall of Gloom</div>
+    </div>
+  </div>
+
+  <div id="rotate"><div>⟳</div><p>Putar HP ke mode <b>landscape</b></p></div>
+  <div id="loading" class="hidden"><div class="spin"></div><p>Memuat Menara…</p></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
