@@ -3,6 +3,7 @@ package id.xiaobu.widget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +34,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -41,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,6 +70,8 @@ import id.xiaobu.widget.data.Settings
 import id.xiaobu.widget.data.WidgetTheme
 import id.xiaobu.widget.data.Word
 import id.xiaobu.widget.data.XiaobuData
+import id.xiaobu.widget.alarm.AlarmService
+import id.xiaobu.widget.ui.AlarmTab
 import id.xiaobu.widget.ui.XiaobuTheme
 import id.xiaobu.widget.ui.appScope
 import id.xiaobu.widget.ui.pinyinText
@@ -72,11 +81,69 @@ import id.xiaobu.widget.widget.WordWidgetReceiver
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val EXTRA_TAB = "tab"
+        const val TAB_WIDGET = 0
+        const val TAB_ALARM = 1
+    }
+
+    private var resumeTick by mutableIntStateOf(0)
+    private var tab by mutableIntStateOf(TAB_WIDGET)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AlarmService.ensureChannel(this)
+        tab = savedInstanceState?.getInt(EXTRA_TAB) ?: intent.getIntExtra(EXTRA_TAB, TAB_WIDGET)
         val data = XiaobuData.get(this)
-        setContent { XiaobuTheme { SettingsScreen(data) } }
+        setContent {
+            XiaobuTheme {
+                AppRoot(data, tab, resumeTick) { tab = it }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        tab = intent.getIntExtra(EXTRA_TAB, tab)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumeTick++   // cek ulang izin setelah kembali dari Pengaturan
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(EXTRA_TAB, tab)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AppRoot(data: XiaobuData, tab: Int, resumeTick: Int, onTab: (Int) -> Unit) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                NavigationBarItem(
+                    selected = tab == MainActivity.TAB_WIDGET,
+                    onClick = { onTab(MainActivity.TAB_WIDGET) },
+                    icon = { Icon(painterResource(R.drawable.ic_widget), contentDescription = null) },
+                    label = { Text("Widget") },
+                )
+                NavigationBarItem(
+                    selected = tab == MainActivity.TAB_ALARM,
+                    onClick = { onTab(MainActivity.TAB_ALARM) },
+                    icon = { Icon(painterResource(R.drawable.ic_alarm), contentDescription = null) },
+                    label = { Text("Alarm") },
+                )
+            }
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            if (tab == MainActivity.TAB_ALARM) AlarmTab(resumeTick) else SettingsScreen(data)
+        }
     }
 }
 

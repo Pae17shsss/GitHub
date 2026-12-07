@@ -4,4 +4,5 @@
     <color name="xb_ink">#FFF1EDFF</color>
     <color name="xb_ink2">#FFBDB5DE</color>
     <color name="xb_card">#CC282246</color>
+    <color name="xb_alarm_bg">#FF0F0B2A</color>
 </resources>

@@ -50,8 +50,11 @@ class XiaobuData(
                 cache ?: load(context.applicationContext).also { cache = it }
             }
 
-        private fun load(context: Context): XiaobuData {
-            val text = context.assets.open("xiaobu.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        private fun load(context: Context): XiaobuData =
+            parse(context.assets.open("xiaobu.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
+
+        /** Bisa dipakai tanpa Android (dipakai juga oleh unit test). */
+        fun parse(text: String): XiaobuData {
             val root = JSONObject(text)
 
             val lv = root.getJSONArray("levels")
@@ -89,6 +92,29 @@ class XiaobuData(
                 hints[k] = CharHint(k, a.getString(0), a.optString(1, ""))
             }
             return XiaobuData(levels, cats, words, hints)
+        }
+    }
+}
+
+/** Kalimat contoh asli dari Xiaobu ("Kalimat nyata"), dipakai untuk soal alarm. */
+data class Sentence(val word: Int, val zh: String, val py: String, val id: String, val en: String)
+
+object SentenceBank {
+    @Volatile
+    private var cache: List<Sentence>? = null
+
+    fun get(context: Context): List<Sentence> =
+        cache ?: synchronized(this) {
+            cache ?: runCatching {
+                parse(context.applicationContext.assets.open("kalimat.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
+            }.getOrDefault(emptyList()).also { cache = it }
+        }
+
+    fun parse(text: String): List<Sentence> {
+        val arr = JSONObject(text).getJSONArray("sents")
+        return (0 until arr.length()).map { i ->
+            val a = arr.getJSONArray(i)
+            Sentence(a.getInt(0), a.getString(1), a.getString(2), a.getString(3), a.getString(4))
         }
     }
 }

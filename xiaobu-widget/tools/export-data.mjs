@@ -24,8 +24,10 @@ const CTX = grab('CTX');
 
 const catKeys = Object.keys(CTX);
 const words = [];
-for (const w of D.words) {
+const newIndex = new Map();   // indeks asli di data.js → indeks di aset widget
+for (const [orig, w] of D.words.entries()) {
   if (!w.w || !w.p || !w.m) continue;
+  newIndex.set(orig, words.length);
   const syl = (w.y && w.y.length ? w.y : w.p.split(' ')).join(' ');
   const tones = (w.t || []).join('');
   words.push([w.w, syl, tones, w.m[0] || w.m[1] || '', w.m[1] || w.m[0] || '', w.l, w.c in CTX ? catKeys.indexOf(w.c) : -1]);
@@ -44,3 +46,26 @@ const res = {
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, JSON.stringify(res));
 console.log(`kata: ${words.length}, huruf: ${Object.keys(chars).length}, ukuran: ${(fs.statSync(out).size / 1024).toFixed(0)} KB`);
+
+// Kalimat contoh asli (ctx.js, "Kalimat nyata" di Xiaobu) untuk soal alarm.
+// Disimpan terpisah (kalimat.json) supaya widget iPhone tidak perlu mengunduhnya.
+const ctxFile = path.join(src, 'ctx.js');
+if (fs.existsSync(ctxFile)) {
+  const c2 = { window: {} };
+  vm.runInNewContext(fs.readFileSync(ctxFile, 'utf8'), c2);
+  const X = c2.window.XB_CTX || {};
+  const sents = [];
+  for (const [k, list] of Object.entries(X)) {
+    const wi = newIndex.get(Number(k));
+    if (wi === undefined) continue;
+    const hz = words[wi][0];
+    for (const s of list) {
+      // [hanzi, pinyin, tag, id, en, ...]; hanya kalimat yang memuat katanya (untuk soal isian)
+      if (!s[0] || !s[3] || !s[4] || !s[0].includes(hz)) continue;
+      sents.push([wi, s[0], s[1], s[3], s[4]]);
+    }
+  }
+  const out2 = path.join(path.dirname(out), 'kalimat.json');
+  fs.writeFileSync(out2, JSON.stringify({ v: 1, sents }));
+  console.log(`kalimat: ${sents.length}, ukuran: ${(fs.statSync(out2).size / 1024).toFixed(0)} KB`);
+}
