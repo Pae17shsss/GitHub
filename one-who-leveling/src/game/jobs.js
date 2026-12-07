@@ -191,7 +191,7 @@ export function basicFx(pl, a, fx) {
       const pos = pl.pos.clone().addScaledVector(fwd, 0.7); pos.y = 1.35;
       const m = orbMesh(col, 0.17);
       g.spawnProjectile({ pos, dir, speed: 17, life: 1.1, radius: 0.45, mult: fx.mult, color: col, kind: 'basic', mesh: m.obj, dispose: m.dispose, homing: tgt, turn: 7, pierce: false,
-        counter: pl.counterTimer > 0, onHit: () => { if (pl.knows('manaflow')) pl.mp = Math.min(pl.maxMp, pl.mp + 2.5); } });
+        counter: pl.counterTimer > 0, onHit: () => { if (pl.passive('manaflow')) pl.mp = Math.min(pl.maxMp, pl.mp + 1.5); } });
     }
     sfx.skill('crescent');
     g.vfx.burst(pl.pos.clone().addScaledVector(fwd, 0.8).setY(1.35), col, 8, 3, 0.25, 0.2, 0);

@@ -66,6 +66,7 @@ export class Enemy {
     const g = this.game, P = g.player;
     this.time += dt; this.t += dt;
     this.flashT = Math.max(0, this.flashT - dt);
+    if (this.launchCD > 0) this.launchCD -= dt;
     const dx = P.pos.x - this.pos.x, dz = P.pos.z - this.pos.z;
     const dist = Math.hypot(dx, dz), toYaw = Math.atan2(dx, dz);
     let move = 0;
@@ -163,7 +164,7 @@ export class Enemy {
         }
         break;
       }
-      case 'down': if (this.t >= 0.75) this.setState('chase'); break;
+      case 'down': this.juggle = 0; this.launchCD = 3.5; if (this.t >= 0.75) this.setState('chase'); break;
       case 'hurt': if (this.t >= 0.3) this.setState('chase'); break;
       case 'groggy': {
         if (Math.random() < dt * 8) g.vfx.embers(this.pos.clone().setY(this.radius * 2.2), 0xffd84a, 1, 0.3, 0.6, 0.18, 0.5);
@@ -334,6 +335,8 @@ export class Enemy {
 
   launch(v) {
     if (this.boss || this.dead || this.state === 'spawn' || this.state === 'transition') return;
+    if (this.launchCD > 0) return; // just landed: can't be relaunched right away
+    this.juggle = 0;
     this.releaseToken();
     if (this.tele) { this.tele.alive = false; this.tele = null; }
     this.setState('air'); this.vy = v; this.pos.y = Math.max(this.pos.y, 0.05);

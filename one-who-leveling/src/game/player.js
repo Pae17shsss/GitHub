@@ -83,6 +83,12 @@ const ACT = {
 };
 
 Object.assign(ACT, buildJobActs(P, k, easeOut, linear, BLADE_OUT));
+// MP economy (Day 5 balance): aerial combos are no longer free
+/** Bram's enhancement: +10% base and a flat bonus per level */
+export const enhAtk = (it, e = 0) => (it.atk ? it.atk + Math.round(it.atk * 0.1 * e) + 2 * e : 0);
+export const enhDef = (it, e = 0) => (it.def ? it.def + Math.round(it.def * 0.1 * e) + e : 0);
+export const COMBO_MP = { launch: 8, doubleJump: 5, air: 4, plunge: 9 };
+const SKILL_MP_MUL = 1.3;
 const WRIST = { sword: 1.9, spear: 0.6, staff: -1.25, dagger: 1.9 };
 const AIM = { sword: 6.5, spear: 7.5, staff: 14, dagger: 6.5 };
 
@@ -101,7 +107,7 @@ export class Player {
     this.base = blankPose(); this.out = blankPose();
     this.action = null; this.queued = null; this.comboStep = 0; this.comboTimer = 0;
     this.iframes = 0; this.counterTimer = 0; this.dead = false;
-    this.cooldowns = { skill0: 0, skill1: 0, skill2: 0, skill3: 0, potion: 0, dodge: 0 };
+    this.cooldowns = { skill0: 0, skill1: 0, skill2: 0, skill3: 0, potion: 0, mpot: 0, dodge: 0 };
     this.skills = [];
     this.hitThisAction = new Set();
     this.parryStreak = 0;
@@ -118,7 +124,9 @@ export class Player {
 
   // ---------------- stats ----------------
   recalc() {
-    const s = this.stats, eq = ['weapon', 'armor', 'accessory'].map((k) => this.equip[k] && ITEMS[this.equip[k]]).filter(Boolean);
+    const s = this.stats, eqIds = ['weapon', 'armor', 'accessory'].map((k) => this.equip[k]).filter((id) => id && ITEMS[id]);
+    const eq = eqIds.map((id) => ITEMS[id]);
+    s.enh = s.enh || {};
     const bonus = { STR: 0, AGI: 0, VIT: 0, INT: 0, SEN: 0 };
     let watk = 0, def = 0, crit = 0;
     // Origin System: the equipped weapon decides the job
@@ -136,8 +144,10 @@ export class Player {
     if (!Array.isArray(s.slotsBy[wt]) || s.slotsBy[wt].length !== 4) s.slotsBy[wt] = DEFAULT_SLOTS[wt].slice();
     s.slots = s.slotsBy[wt];
     for (const k in J.stats || {}) bonus[k] += J.stats[k];
-    for (const it of eq) {
-      watk += it.atk || 0; def += it.def || 0; crit += it.crit || 0;
+    this.regen = 0;
+    for (let i = 0; i < eq.length; i++) {
+      const it = eq[i], e = s.enh[eqIds[i]] || 0;
+      watk += enhAtk(it, e); def += enhDef(it, e); crit += it.crit || 0; this.regen += it.regen || 0;
       for (const k in it.stats || {}) bonus[k] += it.stats[k];
     }
     this.total = { STR: s.STR + bonus.STR, AGI: s.AGI + bonus.AGI, VIT: s.VIT + bonus.VIT, INT: s.INT + bonus.INT, SEN: s.SEN + bonus.SEN };
@@ -184,6 +194,12 @@ export class Player {
     if (this.equipItem?.origin === 'moonfall') return 0xc9b2ff;
     return JOBS[this.stats.job]?.color ?? 0x5fd0ff;
   }
+  /** pay MP for a combo move; quiet = no warning (used where a free fallback exists) */
+  spendMP(n, quiet = false) {
+    if (this.mp >= n) { this.mp -= n; return true; }
+    if (!quiet) { sfx.denied(); this.game.ui.toastMP(); }
+    return false;
+  }
   /** a passive is active only while its job is the current one */
   passive(id) { return this.treeIds?.has(id) && this.knows(id); }
   // ---------------- skills / mastery ----------------
@@ -194,7 +210,7 @@ export class Player {
   mastery(id) { return masteryLevel(this.stats.mastery[id]); }
   skillInst(sk) {
     const m = this.mastery(sk.id), k = 1 + 0.07 * (m - 1);
-    return { ...sk, mult: (sk.mult || 0) * k, fin: (sk.fin || 0) * k, cd: (sk.cd || 0) * (m >= 5 ? 0.85 : 1), mastery: m };
+    return { ...sk, mp: Math.round((sk.mp || 0) * SKILL_MP_MUL), mult: (sk.mult || 0) * k, fin: (sk.fin || 0) * k, cd: (sk.cd || 0) * (m >= 5 ? 0.85 : 1), mastery: m };
   }
   addMastery(id, n = 1) {
     const s = this.stats, before = this.mastery(id);
@@ -222,7 +238,8 @@ export class Player {
     this.comboTimer = Math.max(0, this.comboTimer - dt);
     if (this.comboTimer <= 0 && !this.action) this.comboStep = 0;
     if (!this.dead) {
-      this.mp = Math.min(this.maxMp, this.mp + dt * (2.2 + this.total.INT * 0.08) * (this.passive('manaflow') ? 1.35 : 1));
+      this.mp = Math.min(this.maxMp, this.mp + dt * (1.1 + this.total.INT * 0.06) * (this.passive('manaflow') ? 1.4 : 1));
+      if (this.regen && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + this.regen * dt);
     }
     if (this.stealthT > 0) { this.stealthT -= dt; if (this.stealthT <= 0) this.breakStealth(); }
 
@@ -358,11 +375,12 @@ export class Player {
     if (a === 'jump') {
       const cur = this.action;
       if (this.grounded) {
-        // jump during a ground combo = Rising Slash launcher
-        if (cur && cur.name.startsWith('atk') && cur.t / cur.dur > 0.25) { this.start('launch', wx, wz, mlen); this.queued = null; return; }
+        // jump during a ground combo = Rising Slash launcher (costs MP; without MP it is a plain jump)
+        if (cur && cur.name.startsWith('atk') && cur.t / cur.dur > 0.25 && this.spendMP(COMBO_MP.launch, true)) { this.start('launch', wx, wz, mlen); this.queued = null; return; }
         if (cur && !this.canAct('dodge')) return;
         this.action = null; this.doJump(11.5, wx, wz, mlen); this.queued = null;
       } else if (this.jumps < 2 && (!cur || this.canAct('dodge') || (cur.def.air && cur.name !== 'plunge'))) {
+        if (!this.spendMP(COMBO_MP.doubleJump)) { this.queued = null; return; }
         this.action = null; this.doJump(10.5, wx, wz, mlen); this.flipT = 0.4; this.queued = null;
         g.vfx.ring(this.pos.clone().setY(0), 0x9fe3ff, { r0: 0.3, r1: 1.6, dur: 0.25, width: 0.12, y: this.pos.y + 0.1, opacity: 0.5 });
       }
@@ -371,6 +389,7 @@ export class Player {
     if (a === 'attack' && !this.grounded) {
       const cur = this.action;
       if (cur && (cur.name === 'plunge' || !this.canAct('attack'))) return;
+      if (!this.spendMP(this.airStep + 1 >= 3 ? COMBO_MP.plunge : COMBO_MP.air)) { this.queued = null; return; }
       this.airStep++;
       this.start(this.airStep >= 3 ? 'plunge' : 'air' + this.airStep, wx, wz, mlen);
       if (this.airStep < 3) sfx.swing(1); else sfx.skill('step');
@@ -395,23 +414,33 @@ export class Player {
       if (!sk) { this.queued = null; sfx.denied(); g.ui.system('Slot kosong. Pasang skill lewat menu <b>SK</b>.', 'warn', 1500); return; }
       if (!this.knows(sk.id)) { this.queued = null; sfx.denied(); g.ui.system(`<b>${sk.name}</b> terbuka di <b>Lv.${sk.lv}</b>`, 'warn', 1500); return; }
       if (this.cooldowns[a] > 0) { this.queued = null; return; }
-      if (this.mp < sk.mp) { this.queued = null; sfx.denied(); g.ui.toastMP(); return; }
-      if (!this.canAct('skill')) return;
       const inst = this.skillInst(sk);
+      if (this.mp < inst.mp) { this.queued = null; sfx.denied(); g.ui.toastMP(); return; }
+      if (!this.canAct('skill')) return;
       this.mp -= inst.mp; this.cooldowns[a] = this.cdMax[a] = inst.cd;
       this.start(sk.id, wx, wz, mlen, inst); this.queued = null;
       this.addMastery(sk.id);
       g.stats.skillsUsed++;
-    } else if (a === 'potion') {
+    } else if (a === 'potion' || a === 'mpot') {
       this.queued = null;
-      const slot = this.inv.find((s) => s.id === 'potion');
-      if (!slot || slot.n <= 0 || this.cooldowns.potion > 0 || this.hp >= this.maxHp || !this.canAct('potion')) { sfx.denied(); return; }
+      const mana = a === 'mpot', id = mana ? 'mana_potion' : 'potion', cdk = mana ? 'mpot' : 'potion';
+      const slot = this.inv.find((s) => s.id === id);
+      const full = mana ? this.mp >= this.maxMp - 0.5 : this.hp >= this.maxHp;
+      if (!slot || slot.n <= 0 || this.cooldowns[cdk] > 0 || full || !this.canAct('potion')) { sfx.denied(); if (!slot && mana) g.ui.system('Tidak punya <b>Blue Potion</b>. Beli di toko Grell (kota).', 'warn', 1600); return; }
       slot.n--; if (slot.n <= 0) this.inv.splice(this.inv.indexOf(slot), 1);
-      this.cooldowns.potion = 4;
-      const heal = Math.round(this.maxHp * ITEMS.potion.heal);
-      this.hp = Math.min(this.maxHp, this.hp + heal);
-      sfx.potion(); g.vfx.burst(this.pos.clone().setY(1), 0x6dff9c, 18, 3, 0.8, 0.25, -2);
-      g.ui.damageNumber(this.pos, 2.4, '+' + heal, 'heal');
+      this.cooldowns[cdk] = 4;
+      if (mana) {
+        const v = Math.round(this.maxMp * ITEMS.mana_potion.mana);
+        this.mp = Math.min(this.maxMp, this.mp + v);
+        sfx.potion(); g.vfx.burst(this.pos.clone().setY(1), 0x5fb0ff, 18, 3, 0.8, 0.25, -2);
+        g.ui.damageNumber(this.pos, 2.4, '+' + v + ' MP', 'exp');
+      } else {
+        const heal = Math.round(this.maxHp * ITEMS.potion.heal);
+        this.hp = Math.min(this.maxHp, this.hp + heal);
+        sfx.potion(); g.vfx.burst(this.pos.clone().setY(1), 0x6dff9c, 18, 3, 0.8, 0.25, -2);
+        g.ui.damageNumber(this.pos, 2.4, '+' + heal, 'heal');
+      }
+      g.stats.potionsUsed++;
       if (!this.action) this.start('potion', 0, 0, 0);
     }
   }

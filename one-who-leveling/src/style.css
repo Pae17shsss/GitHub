@@ -146,6 +146,11 @@ button { font: inherit; color: inherit; }
 .act.potion { --sz: 10; --cx: 30; --cy: 53; border-color: rgba(255, 90, 110, .6); }
 .act.potion span { color: #ff8090; text-shadow: 0 0 8px #ff2040; }
 .act.potion em { position: absolute; bottom: 8%; right: 18%; font-size: calc(var(--u)*2); font-style: normal; font-weight: 900; z-index: 3; }
+.act.potion.mpot { --sz: 9; --cx: 18.5; --cy: 57; border-color: rgba(90, 170, 255, .7); }
+.act.potion.mpot span { color: #8fc8ff; text-shadow: 0 0 8px #2a7aff; }
+.act.potion.mpot.none { opacity: .4; }
+.act .mpc { position: absolute; bottom: 9%; left: 50%; transform: translateX(-50%); font-size: calc(var(--u)*1.55); font-weight: 900; color: #8fc8ff; z-index: 2; letter-spacing: .02em; text-shadow: 0 0 4px #000; }
+.act.skill.nomp .mpc { color: #ff7a8a; }
 .act .ic { font-size: calc(var(--u)*2); font-weight: 900; text-align: center; line-height: 1.05; padding: 0 4px; letter-spacing: .02em; }
 .act .cd { position: absolute; inset: 0; background: conic-gradient(rgba(0,0,0,.72) calc(var(--p, 0) * 1%), transparent 0); z-index: 3; border-radius: 50%; }
 .act .cdt { position: absolute; z-index: 4; font-style: normal; font-weight: 900; font-size: calc(var(--u)*3.2); text-shadow: 0 0 4px #000; }
@@ -498,3 +503,33 @@ select { background: #061428; color: #e8f6ff; border: 1px solid var(--sys); padd
 #game.stealth canvas { filter: saturate(.55) brightness(.85) hue-rotate(-12deg); }
 #game.nocturne::after { opacity: 1; background: radial-gradient(ellipse at center, transparent 35%, rgba(120, 0, 24, .45) 75%, rgba(30, 0, 6, .9) 100%); }
 #game.nocturne canvas { filter: grayscale(.9) contrast(1.3) brightness(.8); transition: filter .2s; }
+
+/* ---------------- Day 5: town windows ---------------- */
+.act.skill .ic { transform: translateY(-14%); }
+.slot .en { position: absolute; left: 3px; top: 1px; font-size: calc(var(--u)*1.8); font-style: normal; font-weight: 900; color: #ffd27a; }
+.enh { color: #ffd27a; font-weight: 900; }
+.tw { display: flex; flex-direction: column; gap: calc(var(--u)*1.2); min-width: min(84vw, calc(var(--u)*120)); }
+.tw-tabs { display: flex; gap: calc(var(--u)*1); align-items: center; }
+.tw-tabs .sys-btn { margin: 0; }
+.tw-gold { margin-left: auto; color: #ffd27a; font-weight: 900; font-size: calc(var(--u)*2.6); }
+.tw-msg { padding: calc(var(--u)*1) calc(var(--u)*1.6); border: 1px solid rgba(159,227,255,.35); background: rgba(87,199,255,.1); font-size: calc(var(--u)*2.4); }
+.tw-msg .good, .tw .good { color: #6dff9c; font-weight: 900; } .tw .bad { color: #ff7a8a; }
+.tw-note { color: #8fb2cc; font-size: calc(var(--u)*2.1); margin: 0; }
+.tw-empty { color: #8fb2cc; font-size: calc(var(--u)*2.3); }
+.tw-list { display: flex; flex-direction: column; gap: calc(var(--u)*0.8); }
+.tw-row { display: flex; align-items: center; gap: calc(var(--u)*1.4); padding: calc(var(--u)*0.8) calc(var(--u)*1.2); border: 1px solid rgba(87,199,255,.2); background: rgba(0,0,0,.25); }
+.tw-row.done { border-color: rgba(109,255,156,.6); background: rgba(109,255,156,.07); }
+.tw-row .sys-btn { margin: 0; min-width: calc(var(--u)*14); flex-shrink: 0; }
+.tw-row .sys-btn[disabled] { opacity: .45; }
+.tw-ic { font-size: calc(var(--u)*4); width: calc(var(--u)*6); text-align: center; flex-shrink: 0; }
+.tw-t { flex: 1; display: flex; flex-direction: column; font-size: calc(var(--u)*2.5); gap: 2px; min-width: 0; }
+.tw-t small { color: #a8c3d8; font-size: calc(var(--u)*2); line-height: 1.3; }
+.tw-t small.tier { display: inline; color: #ffd27a; }
+.tw-t .up { color: #6dff9c; }
+.tw-row.rumor .tw-t small { font-style: italic; color: #d8e8f4; font-size: calc(var(--u)*2.2); }
+.tw-bar { position: relative; height: calc(var(--u)*2.6); background: rgba(0,0,0,.5); border: 1px solid rgba(87,199,255,.35); margin: 3px 0; }
+.tw-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #2a8ad8, #57c7ff); }
+.tw-row.done .tw-bar i { background: linear-gradient(90deg, #2ab86a, #6dff9c); }
+.tw-bar.gold i { background: linear-gradient(90deg, #c88a1a, #ffd27a); }
+.tw-bar span { position: relative; display: block; text-align: center; font-size: calc(var(--u)*1.9); font-weight: 800; line-height: calc(var(--u)*2.6); }
+.tw.nira p { font-size: calc(var(--u)*2.5); margin: 0; }

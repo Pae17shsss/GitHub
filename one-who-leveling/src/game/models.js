@@ -589,3 +589,133 @@ export function buildSeyra() {
   rig.root.scale.setScalar(1.08);
   return rig;
 }
+
+// ---------------- Day 5: town NPCs ----------------
+function eyes(rig, col = 0x2a2030, y = 0, z = 0.12, w = 0.03) {
+  for (const x of [0.046, -0.046]) { const e = new THREE.Mesh(box(w, 0.03, 0.01), toon(col)); e.position.set(x, y, z); rig.head.add(e);
+    const s = new THREE.Mesh(box(0.01, 0.01, 0.006), glow(0xffffff, 1)); s.position.set(x + 0.008, y + 0.007, z + 0.006); rig.head.add(s); }
+}
+/** Bram: Dorr's young apprentice smith. Stocky, soot-stained apron, goggles on his forehead. */
+export function buildBram() {
+  const rig = humanoid({
+    legU: 0.4, legL: 0.38, torso: 0.5, head: 0.14, shoulderW: 0.2, hipW: 0.1,
+    armU: 0.29, armL: 0.28, limbR: 0.055, bodyR: 0.165,
+    colors: { skin: 0xe8b48e, top: 0xc8b89a, bottom: 0x3a3430, boots: 0x22180f, sleeve: 0xc8b89a, forearm: 0xe8b48e, hand: 0x5a4030 },
+  });
+  const hair = toon(0x7a4a26);
+  part(rig.head, sphere(0.15, 12, 10), hair, [0, 0.05, -0.03], [0, 0, 0], 0.02, [1.04, 0.85, 1]);
+  for (let i = 0; i < 7; i++) { const a = -1.2 + i * 0.4; part(rig.head, cone(0.045, 0.12, 4), hair, [Math.sin(a) * 0.1, 0.12, Math.cos(a) * 0.06 + 0.04], [-0.6, 0, -a * 0.6], 0.008); }
+  eyes(rig, 0x3a2414);
+  const mouth = new THREE.Mesh(box(0.04, 0.008, 0.008), toon(0x8a3a2a)); mouth.position.set(0, -0.065, 0.125); rig.head.add(mouth);
+  // goggles
+  const strap = part(rig.head, cyl(0.152, 0.152, 0.03, 14, true), toon(0x3a2a1e), [0, 0.07, 0], [-0.15, 0, 0], 0.006);
+  for (const x of [0.05, -0.05]) { part(rig.head, cyl(0.035, 0.035, 0.03, 10), toon(0x6a5a48), [x, 0.09, 0.13], [Math.PI / 2 - 0.4, 0, 0], 0.006);
+    const l = new THREE.Mesh(cyl(0.026, 0.026, 0.01, 10), glow(0x8fe0ff, 1.2)); l.position.set(x, 0.097, 0.146); l.rotation.x = Math.PI / 2 - 0.4; rig.head.add(l); }
+  // soot smudge
+  const soot = new THREE.Mesh(box(0.04, 0.02, 0.005), toon(0x3a3030)); soot.position.set(-0.06, -0.035, 0.128); rig.head.add(soot);
+  // heavy apron + gloves
+  const apron = toon(0x5a3a22);
+  part(rig.spine, box(0.3, 0.38, 0.02), apron, [0, 0.22, 0.14], [0.05, 0, 0], 0.01);
+  part(rig.hips, box(0.32, 0.38, 0.02), apron, [0, -0.17, 0.15], [0.06, 0, 0], 0.01);
+  for (const el of [rig.elL, rig.elR]) part(el, cyl(0.07, 0.065, 0.12, 8), toon(0x5a4030), [0, -0.2, 0], [0, 0, 0], 0.008);
+  // hammer
+  const ham = group(rig.wrR, [0, -0.04, 0.02]);
+  part(ham, cyl(0.018, 0.018, 0.42, 6), toon(0x6a4a2a), [0, -0.12, 0], [0, 0, 0], 0.006);
+  part(ham, box(0.16, 0.08, 0.08), toon(0x4a4e58), [0, -0.32, 0], [0, 0, 0], 0.008);
+  rig.root.scale.setScalar(1.02);
+  return rig;
+}
+/** Mira: Hunter Association receptionist. Navy coat, glasses, hair bun, clipboard. */
+export function buildMira() {
+  const rig = humanoid({
+    legU: 0.45, legL: 0.43, torso: 0.45, head: 0.13, shoulderW: 0.16, hipW: 0.088,
+    armU: 0.27, armL: 0.27, limbR: 0.04, bodyR: 0.12,
+    colors: { skin: 0xf2d2bc, top: 0x23305a, bottom: 0x1a2240, boots: 0x14182a, sleeve: 0x23305a, forearm: 0x23305a, hand: 0xf2d2bc },
+  });
+  const hair = toon(0x2e2430);
+  part(rig.head, sphere(0.138, 12, 10), hair, [0, 0.04, -0.035], [0, 0, 0], 0.02, [1.04, 0.96, 0.98]);
+  part(rig.head, sphere(0.065, 10, 8), hair, [0, 0.12, -0.12], [0, 0, 0], 0.012);
+  const pin = new THREE.Mesh(cyl(0.006, 0.006, 0.2, 4), glow(0xffd27a, 1.5)); pin.position.set(0, 0.13, -0.12); pin.rotation.z = 1.1; rig.head.add(pin);
+  for (const [x, rz] of [[0.05, -0.3], [-0.04, 0.25]]) part(rig.head, cone(0.05, 0.12, 4), hair, [x, 0.07, 0.105], [-2.6, 0, rz], 0.008);
+  for (const x of [0.12, -0.12]) part(rig.head, box(0.03, 0.16, 0.04), hair, [x, -0.05, 0.05], [0, 0, x > 0 ? -0.06 : 0.06], 0.008);
+  eyes(rig, 0x3a2a4a, -0.002);
+  // round glasses
+  const gm = toon(0x1a1a22);
+  for (const x of [0.048, -0.048]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.005, 4, 14), gm); r.position.set(x, 0, 0.13); rig.head.add(r); }
+  const br = new THREE.Mesh(box(0.03, 0.005, 0.005), gm); br.position.set(0, 0.005, 0.132); rig.head.add(br);
+  const mouth = new THREE.Mesh(box(0.026, 0.006, 0.008), toon(0xc0606a)); mouth.position.set(0, -0.065, 0.118); rig.head.add(mouth);
+  // coat details: gold buttons, white collar, association badge, long coat skirt
+  const gold = toon(0xffd27a);
+  for (let i = 0; i < 3; i++) part(rig.spine, sphere(0.012, 6, 5), gold, [0, 0.12 + i * 0.1, 0.105], [0, 0, 0], 0);
+  part(rig.spine, cone(0.1, 0.08, 6), toon(0xf4f4f8), [0, 0.43, 0.03], [Math.PI, 0, 0], 0.008, [1, 1, 0.7]);
+  const badge = new THREE.Mesh(new THREE.CircleGeometry(0.025, 6), glow(0x57c7ff, 1.6)); badge.position.set(-0.07, 0.32, 0.112); rig.spine.add(badge);
+  const skirt = toon(0x23305a, { unique: true }); skirt.side = THREE.DoubleSide;
+  part(rig.hips, new THREE.CylinderGeometry(0.14, 0.2, 0.42, 12, 1, true).translate(0, -0.18, 0), skirt, [0, 0, 0], [0, 0, 0], 0.01);
+  // clipboard in left hand
+  const cb = group(rig.wrL, [0, -0.06, 0.05]);
+  part(cb, box(0.16, 0.22, 0.012), toon(0x8a6a44), [0, 0, 0], [0.3, 0, 0], 0.006);
+  part(cb, box(0.13, 0.17, 0.004), toon(0xf4f0e6), [0, -0.01, 0.01], [0.3, 0, 0], 0);
+  rig.root.scale.setScalar(1.05);
+  return rig;
+}
+/** Grell: a hunched merchant under a dark-green hood, lantern on a hook. */
+export function buildGrell() {
+  const rig = humanoid({
+    legU: 0.38, legL: 0.36, torso: 0.48, head: 0.13, shoulderW: 0.18, hipW: 0.1,
+    armU: 0.28, armL: 0.28, limbR: 0.05, bodyR: 0.16,
+    colors: { skin: 0xc8a888, top: 0x2e4a34, bottom: 0x2a2a22, boots: 0x1a1610, sleeve: 0x2e4a34, forearm: 0x2e4a34, hand: 0xc8a888 },
+  });
+  const cloak = toon(0x2e4a34, { unique: true }); cloak.side = THREE.DoubleSide;
+  // hood
+  part(rig.head, new THREE.SphereGeometry(0.17, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), cloak, [0, 0.02, -0.02], [-0.25, 0, 0], 0.02, [1, 1.05, 1.1]);
+  part(rig.head, cone(0.06, 0.16, 6), cloak, [0, 0.12, -0.14], [-1.9, 0, 0], 0.01);
+  // shadowed face: only glinting eyes, long nose, grey beard
+  const shade = new THREE.Mesh(sphere(0.125, 10, 8), toon(0x3a3028)); shade.position.set(0, 0.0, 0.012); rig.head.add(shade);
+  for (const x of [0.045, -0.045]) { const e = new THREE.Mesh(sphere(0.014, 6, 5), glow(0xffd27a, 2)); e.position.set(x, 0.01, 0.12); rig.head.add(e); }
+  part(rig.head, cone(0.025, 0.09, 5), toon(0xc8a888), [0, -0.02, 0.14], [Math.PI / 2 + 0.3, 0, 0], 0.006);
+  part(rig.head, cone(0.07, 0.18, 6), toon(0xbab0a4), [0, -0.12, 0.08], [Math.PI, 0, 0], 0.01);
+  // cloak body + big backpack
+  part(rig.hips, new THREE.CylinderGeometry(0.17, 0.27, 0.55, 12, 1, true).translate(0, -0.2, 0), cloak, [0, 0, 0], [0, 0, 0], 0.012);
+  const pack = group(rig.spine, [0, 0.3, -0.2]);
+  part(pack, box(0.34, 0.42, 0.22), toon(0x6a4a2e), [0, 0, 0], [0, 0, 0], 0.012);
+  part(pack, cyl(0.07, 0.07, 0.4, 8), toon(0x8a3a2a), [0, 0.26, 0], [0, 0, Math.PI / 2], 0.008);
+  for (const x of [0.12, -0.12]) part(pack, box(0.06, 0.1, 0.06), toon(0x4a3a2a), [x, -0.1, 0.12], [0, 0, 0], 0.006);
+  // lantern
+  const lan = group(rig.wrL, [0, -0.08, 0.02]);
+  part(lan, cyl(0.004, 0.004, 0.14, 4), toon(0x2a2418), [0, 0, 0], [0, 0, 0], 0);
+  part(lan, box(0.09, 0.12, 0.09), toon(0x2a2418), [0, -0.12, 0], [0, 0, 0], 0.006, [1, 1, 1]);
+  const flame = new THREE.Mesh(box(0.07, 0.09, 0.07), glow(0xffb050, 2.6, { unique: true })); flame.position.set(0, -0.12, 0); lan.add(flame);
+  rig.extras.ember = flame;
+  rig.root.scale.setScalar(1.0);
+  return rig;
+}
+/** Nira: Viar's 13-year-old sister. Small, yellow dress, twin tails, a knitted scarf. */
+export function buildNira() {
+  const rig = humanoid({
+    legU: 0.3, legL: 0.29, torso: 0.34, head: 0.135, shoulderW: 0.13, hipW: 0.07,
+    armU: 0.21, armL: 0.2, limbR: 0.034, bodyR: 0.1,
+    colors: { skin: 0xf6dcc8, top: 0xffd86a, bottom: 0xffd86a, boots: 0x6a3a2a, sleeve: 0xffe8a8, forearm: 0xf6dcc8, hand: 0xf6dcc8 },
+  });
+  const hair = toon(0x2a3a5a);
+  part(rig.head, sphere(0.145, 12, 10), hair, [0, 0.04, -0.03], [0, 0, 0], 0.018, [1.05, 0.95, 1]);
+  for (const [x, rz] of [[0.06, -0.3], [0, 0.04], [-0.06, 0.32]]) part(rig.head, cone(0.05, 0.12, 4), hair, [x, 0.07, 0.11], [-2.6, 0, rz], 0.008);
+  const tails = [];
+  for (const s of [1, -1]) {
+    const t = group(rig.head, [s * 0.13, 0.05, -0.04]);
+    const tie = new THREE.Mesh(sphere(0.025, 6, 5), toon(0xff6a7a)); t.add(tie);
+    part(t, capsule(0.04, 0.16).translate(0, -0.1, 0), hair, [0, 0, 0], [0, 0, s * 0.3], 0.008);
+    tails.push(t);
+  }
+  rig.extras.tail = tails;
+  eyes(rig, 0x2a3a6a, -0.005, 0.124, 0.034);
+  const blush = toon(0xffa8a8);
+  for (const x of [0.075, -0.075]) { const b = new THREE.Mesh(box(0.03, 0.012, 0.004), blush); b.position.set(x, -0.04, 0.115); rig.head.add(b); }
+  const mouth = new THREE.Mesh(box(0.024, 0.006, 0.008), toon(0xc0505a)); mouth.position.set(0, -0.065, 0.12); rig.head.add(mouth);
+  // dress skirt + scarf
+  const dress = toon(0xffd86a, { unique: true }); dress.side = THREE.DoubleSide;
+  part(rig.hips, new THREE.CylinderGeometry(0.11, 0.2, 0.3, 12, 1, true).translate(0, -0.1, 0), dress, [0, 0, 0], [0, 0, 0], 0.01);
+  part(rig.spine, new THREE.TorusGeometry(0.075, 0.03, 6, 12), toon(0xff7a6a), [0, 0.35, 0.01], [Math.PI / 2, 0, 0], 0.008);
+  part(rig.spine, box(0.05, 0.16, 0.02), toon(0xff7a6a), [0.04, 0.26, 0.09], [0.1, 0, 0.1], 0.006);
+  rig.root.scale.setScalar(1.0);
+  return rig;
+}

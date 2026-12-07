@@ -5,7 +5,11 @@ import { blankPose, locomotion, samplePose, applyPose, blobShadow } from './mode
 const SIT = { body: [0, 0, 0], spine: [0.22, 0, 0], neck: [0.1, 0, 0], hipL: [-1.5, 0, 0.18], hipR: [-1.5, 0, -0.18], knL: [1.55, 0, 0], knR: [1.55, 0, 0],
   shL: [-0.75, 0, 0.25], elL: [-0.7, 0, 0], shR: [-0.7, 0, -0.3], elR: [-1.2, 0, 0], bodyY: -0.4 };
 const STAND_SPEAR = { shR: [-0.1, 0, -0.18], elR: [-0.35, 0, 0], wrR: [0.2, 0, 0], shL: [0.05, 0, 0.2], elL: [-0.3, 0, 0], hipL: [0.04, 0, 0.06], hipR: [-0.04, 0, -0.02] };
-export const NPC_POSES = { sit: SIT, spear: STAND_SPEAR };
+const CLIP = { shL: [-0.55, 0, 0.12], elL: [-1.15, 0, 0], shR: [0.05, 0, -0.12], elR: [-0.2, 0, 0] };
+const HUNCH = { spine: [0.38, 0, 0], neck: [-0.25, 0, 0], shL: [-0.65, 0, 0.2], elL: [-0.5, 0, 0], shR: [0.1, 0, -0.2], elR: [-0.4, 0, 0], knL: [0.25, 0, 0], knR: [0.25, 0, 0], hipL: [-0.2, 0, 0.05], hipR: [-0.2, 0, -0.05], bodyY: -0.04 };
+const SMITH = { shR: [-0.35, 0, -0.25], elR: [-1.7, 0, 0], shL: [0.05, 0, 0.18], elL: [-0.25, 0, 0], hipL: [0.05, 0, 0.1], hipR: [-0.05, 0, -0.1] };
+const SHY = { shL: [0.35, 0, 0.12], elL: [-0.5, 0, 0], shR: [0.35, 0, -0.12], elR: [-0.5, 0, 0], neck: [0.1, 0, 0] };
+export const NPC_POSES = { sit: SIT, spear: STAND_SPEAR, clip: CLIP, hunch: HUNCH, smith: SMITH, shy: SHY };
 
 function nameTag(name, title, color) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 160;

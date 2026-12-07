@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { ITEMS, RARITY, SKILLS, SKILL_BY_ID, MASTERY, JOBS, WEAPON_JOB, weaponType, expToNext } from './data.js';
 import { sfx, setMusic, isMusicOn } from '../engine/audio.js';
+import { enhAtk, enhDef, COMBO_MP } from './player.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -16,7 +17,8 @@ export class UI {
       dlg: $('dialog'), dlgName: $('dlg-name'), dlgText: $('dlg-text'), dmg: $('dmg-layer'), flash: $('flash'), vignette: $('vignette'),
     };
     this.skillBtns = [...document.querySelectorAll('.act.skill')];
-    this.potionBtn = document.querySelector('.act.potion');
+    this.potionBtn = document.querySelector('.act.potion:not(.mpot)');
+    this.mpotBtn = document.querySelector('.act.mpot'); this.mpotN = $('mpot-n');
     this.dmgPool = [];
     this.activeDmg = [];
     this.v = new THREE.Vector3();
@@ -47,6 +49,11 @@ export class UI {
     const pot = P.inv.find((x) => x.id === 'potion');
     this.el.potionN.textContent = pot ? pot.n : 0;
     this.potionBtn.querySelector('.cd').style.setProperty('--p', (P.cooldowns.potion / 4) * 100);
+    if (this.mpotBtn) {
+      const mp = P.inv.find((x) => x.id === 'mana_potion'), n = mp ? mp.n : 0;
+      if (this._mpn !== n) { this._mpn = n; this.mpotN.textContent = n; this.mpotBtn.classList.toggle('none', !n); }
+      this.mpotBtn.querySelector('.cd').style.setProperty('--p', (P.cooldowns.mpot / 4) * 100);
+    }
     if (this._job !== s.job) {
       this._job = s.job; this.el.job.textContent = s.job;
       const cls = { 'Mirror Blade': 'mirror', Lancer: 'lancer', Mage: 'mage', Assassin: 'assassin' };
@@ -59,7 +66,9 @@ export class UI {
       b.querySelector('.cd').style.setProperty('--p', cd > 0 ? (cd / (P.cdMax['skill' + i] || sk?.cd || 1)) * 100 : 0);
       b.querySelector('.cdt').textContent = cd > 0.05 ? (cd < 1 ? cd.toFixed(1) : Math.ceil(cd)) : '';
       b.classList.toggle('locked', !known);
-      b.classList.toggle('nomp', known && P.mp < sk.mp);
+      const cost = sk && !sk.passive ? P.skillInst(sk).mp : 0;
+      b.classList.toggle('nomp', known && P.mp < cost);
+      const mpc = b.querySelector('.mpc'), mv = known && cost ? cost + ' MP' : ''; if (mpc && mpc.textContent !== mv) mpc.textContent = mv;
       const ready = cd <= 0;
       if (ready && b.dataset.wasCd === '1') { b.classList.remove('ready-pulse'); void b.offsetWidth; b.classList.add('ready-pulse'); }
       b.dataset.wasCd = ready ? '0' : '1';
@@ -205,13 +214,14 @@ export class UI {
   }
   render() {
     const k = this.openWin;
-    const titles = { status: 'STATUS', inventory: 'INVENTORY', skills: 'SKILL', pause: 'MENU' };
+    const titles = { status: 'STATUS', inventory: 'INVENTORY', skills: 'SKILL', pause: 'MENU', ...this.game.town.titles };
     this.el.winTitle.textContent = titles[k] || k;
     const body = this.el.winBody;
     if (k === 'status') body.innerHTML = this.statusHTML();
     if (k === 'inventory') body.innerHTML = this.invHTML();
     if (k === 'skills') body.innerHTML = this.skillsHTML();
     if (k === 'pause') body.innerHTML = this.pauseHTML();
+    if (this.game.town.titles[k]) body.innerHTML = this.game.town.html(k);
     body.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); this.doAction(b.dataset.do, b.dataset.arg); }));
   }
   doAction(a, arg) {
@@ -228,7 +238,9 @@ export class UI {
     }
     if (a === 'job') { if (this.game.switchJob(arg)) this.selSkill = null; }
     if (a === 'unequip') { if (arg === 'weapon') { sfx.denied(); this.system('Senjata tidak bisa dilepas — ganti dengan senjata lain.', 'warn', 1600); } else { P.equip[arg] = null; P.recalc(); } }
-    if (a === 'use') { this.close(); this.game.input.queue.push('potion'); return; }
+    if (a === 'use') { const it = P.inv[this.selItem]; this.close(); this.game.input.queue.push(it && it.id === 'mana_potion' ? 'mpot' : 'potion'); return; }
+    if (a === 'town') { this.close(); this.game.resultsOpen = false; this.game.paused = false; this.game.goTown(); return; }
+    if (this.game.town.act(a, arg)) { this.render(); return; }
     if (a === 'music') setMusic(!isMusicOn());
     if (a === 'restart') { location.reload(); return; }
     if (a === 'resume') { this.close(); return; }
@@ -288,7 +300,8 @@ export class UI {
     };
     const cells = P.inv.map((s, i) => {
       const it = ITEMS[s.id]; const eq = P.equip[it.slot] === s.id;
-      return `<div class="slot ${RARITY[it.rarity].key} ${eq ? 'eq' : ''} ${this.selItem === i ? 'sel' : ''}" data-do="sel" data-arg="${i}">${it.icon}${s.n > 1 ? `<em>${s.n}</em>` : ''}</div>`;
+      const en = (P.stats.enh || {})[s.id];
+      return `<div class="slot ${RARITY[it.rarity].key} ${eq ? 'eq' : ''} ${this.selItem === i ? 'sel' : ''}" data-do="sel" data-arg="${i}">${it.icon}${s.n > 1 ? `<em>${s.n}</em>` : ''}${en ? `<i class="en">+${en}</i>` : ''}</div>`;
     }).join('');
     const empty = Array.from({ length: Math.max(0, 24 - P.inv.length) }, () => '<div class="slot"></div>').join('');
     let det = '<p>Pilih item.</p>';
@@ -298,8 +311,12 @@ export class UI {
       const cur = it.slot in P.equip && P.equip[it.slot] ? ITEMS[P.equip[it.slot]] : null;
       const cmp = (k, v, cv) => { const d = v - (cv || 0); return d ? ` <span class="${d > 0 ? 'up' : 'dn'}">(${d > 0 ? '+' : ''}${d})</span>` : ''; };
       const lines = [];
-      if (it.atk) lines.push(`Serangan ${it.atk}${cmp('atk', it.atk, cur?.atk)}`);
-      if (it.def) lines.push(`Pertahanan ${it.def}${cmp('def', it.def, cur?.def)}`);
+      const E = P.stats.enh || {}, curId = P.equip[it.slot];
+      const atkV = enhAtk(it, E[sel.id]), defV = enhDef(it, E[sel.id]), cAtk = cur ? enhAtk(cur, E[curId]) : 0, cDef = cur ? enhDef(cur, E[curId]) : 0;
+      if (it.atk) lines.push(`Serangan ${atkV}${cmp('atk', atkV, cAtk)}`);
+      if (it.def) lines.push(`Pertahanan ${defV}${cmp('def', defV, cDef)}`);
+      if (it.regen) lines.push(`Regen HP +${it.regen}/dtk`);
+      if (it.mana) lines.push(`Pulihkan ${it.mana * 100}% MP`);
       if (it.crit) lines.push(`Crit +${it.crit}%`);
       for (const k in it.stats || {}) lines.push(`${k} +${it.stats[k]}`);
       if (it.heal) lines.push(`Pulihkan ${it.heal * 100}% HP`);
@@ -308,7 +325,8 @@ export class UI {
         ? (eq ? `<button class="sys-btn ghost" data-do="unequip" data-arg="${it.slot}">LEPAS</button>` : `<button class="sys-btn" data-do="equip" data-arg="${this.selItem}">PAKAI</button>`)
         : it.slot === 'consumable' ? `<button class="sys-btn" data-do="use">GUNAKAN</button>` : '';
       const tl = it.slot === 'weapon' ? `${{ sword: 'Pedang', spear: 'Tombak', staff: 'Tongkat', dagger: 'Belati' }[weaponType(sel.id)]} · ${WEAPON_JOB[weaponType(sel.id)]}` : it.slot;
-      det = `<h3 style="color:${R.color}">${it.icon} ${it.name}</h3><div class="rar" style="color:${R.color}">${R.name} · ${tl}</div><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul><p>${it.desc}</p>${btn}`;
+      const en = (P.stats.enh || {})[sel.id];
+      det = `<h3 style="color:${R.color}">${it.icon} ${it.name}${en ? ` <span class="enh">+${en}</span>` : ''}</h3><div class="rar" style="color:${R.color}">${R.name} · ${tl}</div><ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul><p>${it.desc}</p>${btn}`;
     }
     return `<div class="inv"><div><div class="eqbar">${eqSlot('weapon')}${eqSlot('armor')}${eqSlot('accessory')}</div><div class="inv-grid">${cells}${empty}</div></div><div class="item-detail">${det}</div></div>`;
   }
@@ -328,7 +346,7 @@ export class UI {
     const inst = P.skillInst(sk);
     const next = m < 5 ? `${uses}/${MASTERY[m]} pemakaian → ★${m + 1}` : 'MAX · CD −15%';
     let det = `<h3 class="${sk.fusion ? 'fus' : ''}">${sk.name}</h3>
-      <div class="rar">${sk.fusion ? 'FUSION · ' : ''}${sk.passive ? 'PASIF' : `MP ${sk.mp} · CD ${inst.cd.toFixed(1)}s`}${sk.lv && !sk.fusion ? ` · Lv.${sk.lv}` : ''}</div>
+      <div class="rar">${sk.fusion ? 'FUSION · ' : ''}${sk.passive ? 'PASIF' : `MP ${inst.mp} · CD ${inst.cd.toFixed(1)}s`}${sk.lv && !sk.fusion ? ` · Lv.${sk.lv}` : ''}</div>
       <p>${sk.desc}</p>`;
     if (known) det += `<div class="mast"><span class="stars">${stars(sk.id)}</span> <small>${next}</small><br><small>Damage +${Math.round((m - 1) * 7)}% dari mastery</small></div>`;
     if (known && !sk.passive) det += `<div class="slotbar">${[0, 1, 2, 3].map((i) => `<button class="sys-btn ${s.slots[i] === sk.id ? '' : 'ghost'}" data-do="slot" data-arg="${sk.id}:${i}">${i + 1}</button>`).join('')}<small>pasang ke slot</small></div>`;
@@ -352,8 +370,9 @@ export class UI {
     return `<div class="menu-col">
       <label>Musik <button class="sys-btn ghost" data-do="music">${isMusicOn() ? 'ON' : 'OFF'}</button></label>
       <label>Simpan progres <button class="sys-btn ghost" data-do="save">SIMPAN</button></label>
-      <div class="st-note">Kontrol: joystick kiri = gerak · geser kanan = kamera · ⚔ serang (tahan = kombo) · ⛨ PARRY tepat saat serangan mengenai = PERFECT PARRY · » DODGE (kebal) · ⇑ JUMP (2× = double jump). <b>Kombo:</b> ⚔⚔ lalu ⇑ = Rising Slash (lempar musuh ke udara) → ⚔⚔⚔ di udara = kombo udara + Plunge. Lompat juga bisa menghindari gelombang kejut di tanah. Merah = tidak bisa di-parry, harus dodge/lompat. <b>Skill:</b> buka SK untuk memasang skill ke 4 slot; makin sering dipakai, mastery ★ naik. Dua skill ★MAX + Fragment of Origin = <b>Skill Fusion</b>.</div>
+      <div class="st-note">Kontrol: joystick kiri = gerak · geser kanan = kamera · ⚔ serang (tahan = kombo) · ⛨ PARRY tepat saat serangan mengenai = PERFECT PARRY · » DODGE (kebal) · ⇑ JUMP. <b>Kombo udara memakai MP:</b> ⚔⚔ lalu ⇑ = Rising Slash (${COMBO_MP.launch} MP) · double jump ${COMBO_MP.doubleJump} MP · ⚔ di udara ${COMBO_MP.air} MP · Plunge ${COMBO_MP.plunge} MP. Musuh yang terus di-juggle makin kebal & jatuh. MP pulih dari serangan dasar di tanah, regen, dan 💧 Blue Potion. Lompat juga bisa menghindari gelombang kejut di tanah. Merah = tidak bisa di-parry, harus dodge/lompat. <b>Skill:</b> buka SK untuk memasang skill ke 4 slot; makin sering dipakai, mastery ★ naik. Dua skill ★MAX + Fragment of Origin = <b>Skill Fusion</b>.</div>
       <button class="sys-btn" data-do="resume">LANJUT</button>
+      ${this.game.canGoTown() ? '<button class="sys-btn ghost" data-do="town">⌂ KEMBALI KE KOTA</button>' : ''}
       ${this.game.trial ? '<button class="sys-btn ghost" data-do="leaveTrial">KELUAR DARI TRIAL</button>' : ''}
       <button class="sys-btn red" data-do="restart">ULANG DARI AWAL</button>
     </div>`;

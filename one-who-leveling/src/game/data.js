@@ -43,6 +43,10 @@ export const ITEMS = {
   gloom_charm:   { name: 'Gloom Charm', slot: 'accessory', rarity: 1, icon: '🔮', stats: { INT: 3, SEN: 2 }, desc: 'Jimat kecil yang berdenyut pelan.' },
   gate_sigil:    { name: 'Sigil of the First Gate', slot: 'accessory', rarity: 4, icon: '🔱', stats: { STR: 5, AGI: 5, VIT: 5, INT: 5, SEN: 5 }, desc: 'Bukti telah melewati Gerbang Pertama.' },
 
+  mana_potion:   { name: 'Blue Potion', slot: 'consumable', rarity: 0, icon: '💧', mana: 0.45, desc: 'Memulihkan 45% MP. Rasanya seperti logam dan mint.' },
+  gloom_shard:   { name: 'Gloom Shard', slot: 'material', rarity: 1, icon: '🔹', desc: 'Serpihan gelap dari monster Menara. Bahan tempa & enhancement di bengkel Bram.' },
+  nira_charm:    { name: "Nira's Thread Charm", slot: 'accessory', rarity: 4, icon: '🧶', stats: { VIT: 6, SEN: 5, INT: 4 }, regen: 2,
+                   desc: 'Gelang benang rajutan Nira. "Pulang dengan selamat, Kak." Memulihkan 2 HP/detik.' },
   potion:        { name: 'Red Potion', slot: 'consumable', rarity: 0, icon: '🧪', heal: 0.4, desc: 'Memulihkan 40% HP.' },
   frag_origin:   { name: 'Fragment of Origin', slot: 'material', rarity: 5, icon: '◆', desc: '[Origin] Kepingan System asli. Diperlukan untuk Skill Fusion.' },
   abyss_crystal: { name: 'Abyss Crystal', slot: 'material', rarity: 3, icon: '💎', desc: 'Kristal mana dari boss Menara.' },

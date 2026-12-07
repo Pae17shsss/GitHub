@@ -199,6 +199,37 @@ Dua skill dengan mastery maksimum ditambah **Fragment of Origin** menghasilkan s
 - **Senjata Origin Moonfall:** jatuh saat *Echo of Ignar* dikalahkan oleh Lancer. Setiap serangan dasar ke-4 memanggil petir.
 - Trial of Echoes: setiap 5 gelombang ada tambahan senjata Job acak, makin langka di gelombang 10 dan 15.
 
+### Distrik Kaki Menara (Hari 5)
+Kota hub di selatan halaman menara (zona aman, langit *blue hour*, lentera hangat). Jalan: halaman menara → gerbang kota. Bisa juga dari **Menu → ⌂ Kembali ke Kota** atau tombol **KE KOTA** di layar hasil (kecuali saat bertarung, boss, atau Trial).
+- **Grell (timur), toko:**
+  - Beli: Red Potion 40 G, **Blue Potion** (MP +45%) 60 G, senjata/armor/aksesori dasar.
+  - Jual: harga per rarity. Item terpasang dan item Origin tidak bisa dijual.
+  - **Gosip** 100 G: petunjuk Hidden Piece (dinding rahasia, Blade Reader, Mirror Blade, Moonfall, Skill Fusion).
+- **Bram (barat), bengkel:**
+  - **Enhancement +1~+10** untuk senjata & armor yang dipakai. Senjata: ATK +10% dasar +2 per level. Armor: DEF +10% dasar +1 per level.
+  - Bahan: Gold + **Gloom Shard** (drop semua monster, boss 3–5). Mulai +6 juga butuh Abyss Crystal.
+  - Peluang: +1~+3 100%, lalu 85/70/60/50/40/30/20%. Gagal tidak menurunkan level, dan tiap kegagalan menambah peluang berikutnya +5%.
+  - **Crafting:** potion, Gloom Edge, Hunter Coat, Ring of Swiftness.
+- **Mira Fenn (selatan), Asosiasi Hunter:** papan **bounty** berulang.
+  - Isi: kill Gloomling/Grunt/Hound, perfect parry, Warden, gelombang Trial, setor Gloom Shard.
+  - Setiap klaim menaikkan tingkat: target ×1,5 dan hadiah +40%.
+  - Hadiah: Gold, EXP (20% kebutuhan level), item.
+- **Nira (rumah Viar, tenggara):** quest tersembunyi *Alasan untuk Pulang*.
+  - Kumpulkan 3.000 G untuk obat Mana Rot Ibu (Liora).
+  - Hadiah: title *Harapan Keluarga Viar*, VIT +2, dan **Nira's Thread Charm** (regen HP 2/dtk).
+
+### Balance (Hari 5)
+- **Kombo udara memakai MP:**
+  - Rising Slash (⚔⚔ + ⇑) 8 MP, double jump 5 MP, serangan udara 4 MP, Plunge 9 MP.
+  - Kalau MP kurang, ⇑ hanya lompat biasa.
+- **Juggle decay:** setiap hit udara beruntun pada musuh yang sama damage-nya turun (min 35%). Setelah 5 hit, musuh jatuh paksa. Setelah jatuh, musuh kebal di-launch lagi 3,5 dtk.
+- **Ekonomi MP:**
+  - Biaya skill ×1,3.
+  - Regen MP lebih lambat.
+  - MP dari hit hanya dari serangan dasar di tanah (+0,4).
+  - Biaya MP tampil di tombol skill.
+  - Tombol 💧 Blue Potion di HUD.
+
 ### Trial of Echoes (Hari 3)
 Arena tanpa akhir setelah Lantai 1 selesai (portal di halaman menara / arena). Gema monster ber-level sesuai pemain, echo boss tiap 5 gelombang (Warden, lalu Ignar tiap 10). Atmosfer sendiri: teal–ungu dingin.
 
@@ -223,6 +254,6 @@ Arena tanpa akhir setelah Lantai 1 selesai (portal di halaman menara / arena). G
 | **2** ✅ | Cutscene panel manhwa (shot 3D asli, balon dialog, SFX, speed lines) untuk intro, altar, Warden, Ignar & ending · NPC Paman Dorr & Seyra (bisa diajak bicara) · model Viar (wajah, syal, tas porter) · target ring, debu langkah |
 | **3** ✅ | Skill 5–10 Swordsman, mastery ★ & slot skill, **Skill Fusion** (3 resep), Hidden Job **Mirror Blade**, cut-in skill, **Trial of Echoes** |
 | **4** ✅ | **Origin System multi-job**: Lancer, Mage, Assassin (combo dasar, 6 skill/job termasuk pasif & ultimate), 13 senjata baru, ganti Job lewat senjata, slot skill per Job, cutscene Dorr |
-| 5 | Kota hub (Dorr, Bram, Mira, Grell), toko, enhancement, quest NPC |
+| **5** ✅ | **Distrik Kaki Menara** (kota hub, langit blue-hour sendiri): toko & gosip Grell, enhancement +1~+10 & crafting Bram, papan bounty Mira (bisa diulang), cerita obat Ibu (Nira), Blue Potion, tombol *Kembali ke Kota* · fix gerbang arena setelah Ignar · balance MP kombo udara |
 | 6 | Lantai 2, nuansa MMO (pemain bot, world chat, guild, ranking) |
 | 7 | Save/Load penuh, balancing, optimasi HP, deploy |
