@@ -21,6 +21,16 @@ const ROOMS = {
   pit:      { x0: -14, x1: 14, z0: 79, z1: 103, doors: [{ s: 's', c: 0, w: 6 }, { s: 'n', c: 0, w: 7 }] },
   c3:       { x0: -3.5, x1: 3.5, z0: 102, z1: 113, corridor: true },
   arena:    { x0: -20, x1: 20, z0: 112, z1: 152, doors: [{ s: 's', c: 0, w: 7 }] },
+  // Day 6: Floor 2 — Sunken Catacombs (reached by the stair portal; not connected to Floor 1 by walking)
+  f2entry:  { x0: -9, x1: 9, z0: 200, z1: 216, doors: [{ s: 'n', c: 0, w: 6 }] },
+  f2c1:     { x0: -3, x1: 3, z0: 215, z1: 227, corridor: true },
+  f2nave:   { x0: -20, x1: 20, z0: 226, z1: 266, doors: [{ s: 's', c: 0, w: 6 }, { s: 'n', c: 0, w: 6 }, { s: 'e', c: 246, w: 4 }] },
+  f2ossC:   { x0: 19, x1: 23, z0: 244, z1: 248, corridor: true, axis: 'x', locked: true },
+  f2oss:    { x0: 22, x1: 34, z0: 239, z1: 253, doors: [{ s: 'w', c: 246, w: 4 }], locked: true },
+  f2c2:     { x0: -3, x1: 3, z0: 265, z1: 278, corridor: true },
+  f2crypt:  { x0: -14, x1: 14, z0: 277, z1: 301, doors: [{ s: 's', c: 0, w: 6 }, { s: 'n', c: 0, w: 7 }] },
+  f2c3:     { x0: -3.5, x1: 3.5, z0: 300, z1: 313, corridor: true },
+  f2altar:  { x0: -20, x1: 20, z0: 312, z1: 352, doors: [{ s: 's', c: 0, w: 7 }] },
 };
 
 // Each area has its own palette & mood. 'gate' is OUTSIDE the tower (sunset courtyard).
@@ -33,10 +43,14 @@ export const ZONES = {
   secret: { name: 'Makam Sumpah', bg: 0x0c0512, fog: 0x2a0f30, fogD: 0.03, sky: 0xd49aff, ground: 0x1a0a20, hemiI: 1.6, sun: 0xff9ae0, sunI: 1.3, pl: 0xff8ae0, plI: 9, exp: 1.3, ember: 0xff7dd8, floor: 0xd9b2ea, wall: 0xc4a2d6, outdoor: 0 },
   pit:    { name: 'Chain Pit', bg: 0x0c0804, fog: 0x2e1e0a, fogD: 0.026, sky: 0xe6b678, ground: 0x1c1208, hemiI: 1.6, sun: 0xffc080, sunI: 1.5, pl: 0xffc890, plI: 8, exp: 1.3, ember: 0xffa024, floor: 0xd9b48a, wall: 0xc9a07a, outdoor: 0 },
   arena:  { name: 'Takhta Gatekeeper', bg: 0x0b0205, fog: 0x2c0609, fogD: 0.018, sky: 0xff8a7a, ground: 0x2a0a10, hemiI: 2.1, sun: 0xffa080, sunI: 1.8, pl: 0xffb0a0, plI: 9, exp: 1.35, ember: 0xff4a20, floor: 0xe0a8a8, wall: 0xc89090, outdoor: 0, pitch: 0.5 },
+  // Floor 2: drowned teal crypts, a violet-white wedding altar, a hidden golden ossuary
+  catacomb: { name: 'Sunken Catacombs', bg: 0x03100f, fog: 0x0a2a2a, fogD: 0.022, sky: 0x7adfd0, ground: 0x0a1a1c, hemiI: 1.9, sun: 0x9ff0e0, sunI: 1.6, pl: 0x9ffff0, plI: 10, exp: 1.3, ember: 0x5fffe0, floor: 0x9ac8c0, wall: 0x8aa8a8, outdoor: 0 },
+  bride:    { name: 'Altar Pengantin', bg: 0x0a0612, fog: 0x241a3a, fogD: 0.016, sky: 0xd8c8ff, ground: 0x1a1030, hemiI: 2.0, sun: 0xe0d0ff, sunI: 1.8, pl: 0xe8dcff, plI: 9, exp: 1.35, ember: 0xc8b0ff, floor: 0xb8b0d0, wall: 0xa098b8, outdoor: 0, pitch: 0.5 },
+  ossuary:  { name: 'Osuarium Tersembunyi', bg: 0x100a04, fog: 0x2a1e0a, fogD: 0.03, sky: 0xffd890, ground: 0x1a1208, hemiI: 1.7, sun: 0xffe0a0, sunI: 1.4, pl: 0xffe0a0, plI: 9, exp: 1.3, ember: 0xffd27a, floor: 0xd8c8a0, wall: 0xc8b890, outdoor: 0 },
   // Trial of Echoes: the arena replayed as a cold, mirrored memory (teal + violet)
   echo:   { name: 'Trial of Echoes', bg: 0x06121c, fog: 0x12384a, fogD: 0.014, sky: 0xb8f4ff, ground: 0x2a1640, hemiI: 2.7, sun: 0xd4bcff, sunI: 2.3, pl: 0xb8f8ff, plI: 11, exp: 1.45, ember: 0x9ff0ff, floor: 0xa8d8e0, wall: 0x9aa6c8, outdoor: 0, pitch: 0.5 },
 };
-const ROOM_ZONE = { town: 'town', c0: 'town', entrance: 'gate', c1: 'hall', hall: 'hall', secretC: 'secret', secret: 'secret', c2: 'pit', pit: 'pit', c3: 'arena', arena: 'arena' };
+const ROOM_ZONE = { f2entry: 'catacomb', f2c1: 'catacomb', f2nave: 'catacomb', f2c2: 'catacomb', f2crypt: 'catacomb', f2c3: 'bride', f2altar: 'bride', f2ossC: 'ossuary', f2oss: 'ossuary', town: 'town', c0: 'town', entrance: 'gate', c1: 'hall', hall: 'hall', secretC: 'secret', secret: 'secret', c2: 'pit', pit: 'pit', c3: 'arena', arena: 'arena' };
 const ROOM_WALL_H = { entrance: 1.1, town: 3.2, c0: 3.2 };
 
 export class World {
@@ -154,6 +168,7 @@ export class World {
     this.decorate();
     this.makeGates();
     this.makeSecretWall();
+    this.floor2();
   }
 
   wall(x0, x1, z0, z1, capMat, room) {
@@ -167,7 +182,7 @@ export class World {
     this.root.add(m);
     const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.25, d + 0.1), capMat); cap.position.set(x0 + w / 2, WALL_H + 0.12, z0 + d / 2);
     this.root.add(cap);
-    if (room === 'secret' || room === 'secretC') { m.userData.secret = true; cap.userData.secret = true; }
+    if (room === 'secret' || room === 'secretC' || room === 'f2oss' || room === 'f2ossC') { m.userData.secret = true; cap.userData.secret = true; }
     return m;
   }
 
@@ -327,6 +342,10 @@ export class World {
     mk('pitEntry', -3, 3, 79.5, true);
     mk('pitExit', -3.5, 3.5, 103, false);
     mk('arenaEntry', -3.5, 3.5, 112.6, true);
+    mk('f2NaveExit', -3, 3, 266, false);
+    mk('f2CryptEntry', -3, 3, 277.5, true);
+    mk('f2CryptExit', -3.5, 3.5, 301, false);
+    mk('f2AltarEntry', -3.5, 3.5, 312.6, true);
   }
   setGate(name, open) {
     const G = this.gates[name]; if (!G || G.open === open) return;
@@ -362,6 +381,7 @@ export class World {
   }
 
   breakableHit(b, dmg) {
+    if (b.onHit) { b.onHit(b); return; }
     b.hp--;
     b.crackMat.color.setRGB(0.7 * (3 - b.hp * 0.3), 0.5, 1.0 * (3 - b.hp * 0.3));
     this.game.vfx.burst(b.pos, 0x9a8aaa, 10, 4, 0.5, 0.25, 12);
@@ -378,7 +398,7 @@ export class World {
   }
 
   zoneAt(p) {
-    for (const k of ['secret', 'secretC', 'entrance', 'c0', 'town', 'hall', 'c1', 'pit', 'c2', 'arena', 'c3']) if (!ROOMS[k].locked || k.startsWith('secret')) {
+    for (const k of ['secret', 'secretC', 'entrance', 'c0', 'town', 'hall', 'c1', 'pit', 'c2', 'arena', 'c3', 'f2oss', 'f2ossC', 'f2entry', 'f2c1', 'f2nave', 'f2c2', 'f2crypt', 'f2c3', 'f2altar']) if (!ROOMS[k].locked || k.startsWith('secret') || k.startsWith('f2oss')) {
       const R = ROOMS[k]; if (p.x >= R.x0 && p.x <= R.x1 && p.z >= R.z0 && p.z <= R.z1) return ROOM_ZONE[k];
     }
     return this.zone;
@@ -642,6 +662,155 @@ export class World {
     // banners on the town wall facing in
     for (const x of [-14, -8, 8, 14]) { const b = this.box(1, 1.8, 0.05, x < 0 ? 0x2c4a9a : 0x8a2a3a, x, 2.4, -1.05, 0, 0.008); }
   }
+  // ---------------- Day 6: Floor 2 — Sunken Catacombs ----------------
+  water(room, color = 0x2a8a8a, opacity = 0.3) {
+    const R = ROOMS[room], w = R.x1 - R.x0, d = R.z1 - R.z0;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(R.x0 + w / 2, 0.06, R.z0 + d / 2); m.renderOrder = 1; this.root.add(m);
+    return m;
+  }
+  sarcophagus(x, z, ry = 0) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.8, 2.6), toon(0x5a7270)); base.position.y = 0.4; outline(base, 0.03); g.add(base);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.22, 2.75), toon(0x6a8482)); lid.position.set(0.1, 0.9, 0.05); lid.rotation.y = 0.06; outline(lid, 0.03); g.add(lid);
+    const fig = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.3, 3, 8), toon(0x7a9492)); fig.rotation.x = Math.PI / 2; fig.position.set(0.1, 1.08, 0.05); outline(fig, 0.02); g.add(fig);
+    this.root.add(g);
+    const hw = Math.abs(Math.cos(ry)) > 0.5 ? 0.75 : 1.4, hd = Math.abs(Math.cos(ry)) > 0.5 ? 1.4 : 0.75;
+    this.block(x - hw, x + hw, z - hd, z + hd);
+  }
+  candles(x, z, n = 5, col = 0x5fffe0) {
+    const wax = toon(0xe8e0c8), fl = glow(col, 2.2);
+    for (let i = 0; i < n; i++) {
+      const h = 0.2 + Math.random() * 0.45, cx = x + (Math.random() - 0.5) * 0.9, cz = z + (Math.random() - 0.5) * 0.9;
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, h, 6), wax); c.position.set(cx, h / 2, cz); this.root.add(c);
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.12, 5), fl); f.position.set(cx, h + 0.07, cz); this.root.add(f);
+    }
+  }
+  bell(x, z, idx) {
+    const g = new THREE.Group(); g.position.set(x, 0, z);
+    const wood = toon(0x3a2a22);
+    for (const dx of [-1.3, 1.3]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.25, 4, 0.25), wood); p.position.set(dx, 2, 0); outline(p, 0.02); g.add(p); }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(3, 0.3, 0.3), wood); beam.position.y = 4; outline(beam, 0.02); g.add(beam);
+    const pivot = new THREE.Group(); pivot.position.y = 3.85; g.add(pivot);
+    const bellMat = toon(0x7a6a4a, { unique: true });
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.72, 1.1, 16, 1, true), bellMat); b.material.side = THREE.DoubleSide; b.position.y = -0.7; outline(b, 0.03); pivot.add(b);
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.33, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), bellMat); top.position.y = -0.17; pivot.add(top);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.03, 6, 24), glow(0x5fffe0, 1.2, { unique: true })); rim.rotation.x = Math.PI / 2; rim.position.y = -1.25; pivot.add(rim);
+    // rune under the bell
+    const rune = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.05, 6), glow(0x5fffe0, 0.6, { unique: true })); rune.rotation.x = -Math.PI / 2; rune.position.y = 0.08; g.add(rune);
+    this.root.add(g);
+    this.circles.push({ x: x - 1.3, z, r: 0.25 }, { x: x + 1.3, z, r: 0.25 });
+    const B = { name: 'bell' + idx, pos: new THREE.Vector3(x, 1.4, z), radius: 2.2, pivot, rim, rune, swing: 0, rungT: -99,
+      onHit: () => this.ringBell(B) };
+    this.bells.push(B); this.breakables.push(B);
+  }
+  ringBell(B) {
+    if (this.ossuaryOpen) return;
+    const t = performance.now() / 1000;
+    if (t - B.rungT < 0.6) return;
+    B.rungT = t; B.swing = 0.9;
+    B.rim.material.color.setRGB(1.2, 3, 2.6); B.rune.material.color.setRGB(0.6, 2.4, 2.2);
+    sfx.glint(); sfx.system();
+    this.game.vfx.ring(B.pos.clone().setY(0.1), 0x5fffe0, { r0: 0.5, r1: 6, dur: 0.8, width: 0.06, opacity: 0.5 });
+    const lit = this.bells.filter((b) => t - b.rungT < 12).length;
+    this.game.onBellRung?.(lit, this.bells.length);
+    if (lit >= this.bells.length) this.openOssuary();
+  }
+  openOssuary(silent) {
+    if (this.ossuaryOpen && !silent) return;
+    this.ossuaryOpen = true;
+    ROOMS.f2ossC.locked = false; ROOMS.f2oss.locked = false;
+    this.ossGrate.rect.on = false; this.ossGrate.target = -WALL_H;
+    if (silent) { this.ossGrate.g.position.y = -WALL_H; return; }
+    sfx.wallBreak(); sfx.gate(); this.game.shake(0.4, 0.8);
+    this.game.onOssuaryOpen?.();
+  }
+  floor2() {
+    this.bells = [];
+    for (const r of ['f2entry', 'f2nave', 'f2crypt']) this.water(r);
+    this.water('f2altar', 0x6a5aa8, 0.22); this.water('f2c1'); this.water('f2c2');
+    // entry landing: broken stair from above, return portal spot (-4.5, 204), teal torches
+    for (let i = 0; i < 6; i++) { const h = 0.45 * (i + 1); this.box(6, h, 0.8, 0x4a5a5a, 0, h / 2, 204.6 - i * 0.8, 0, 0.02); }
+    this.block(-3, 3, 200, 205);
+    this.torch(-8.2, 208, 0, 0x5fffe0); this.torch(8.2, 208, 0, 0x5fffe0);
+    this.crystal(7, 202, 0.9, 0x5fffe0); this.crystal(-7, 213, 1.1, 0x5fffe0);
+    this.candles(5.5, 213, 7); this.candles(-5.5, 203, 6);
+    this.pillar(-6, 210, 0.7, 6, true);
+    // nave: sarcophagi rows, broken pillars, candle clusters, three bells
+    for (const z of [233, 241, 251, 259]) { this.sarcophagus(-9, z); this.sarcophagus(9, z); }
+    for (const z of [237, 255]) { this.pillar(-14, z, 1.1, 8); this.pillar(14, z, 1.1, 8); }
+    this.pillar(-4.5, 246, 0.9, 7, true); this.pillar(5, 236, 0.9, 7, true);
+    for (const [x, z] of [[-19, 230], [19, 262], [-19, 262], [19, 230], [-12, 246], [12, 250]]) this.candles(x, z, 6);
+    for (const [x, z] of [[-19.2, 240], [19.2, 236], [-19.2, 254], [19.2, 258]]) this.torch(x, z, 0, 0x5fffe0);
+    this.bell(-16, 233, 0); this.bell(16, 259, 1); this.bell(-16, 259, 2);
+    // the sealed grate in the east wall hides the ossuary
+    const gr = new THREE.Group(); const iron = toon(0x2e3a40);
+    for (let z = 244.3; z < 248; z += 0.55) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, WALL_H, 6), iron); b.position.set(0, WALL_H / 2, z); outline(b, 0.015); gr.add(b); }
+    for (const y of [1, 2.6, 4]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 4), iron); h.position.set(0, y, 246); gr.add(h); }
+    const seal = new THREE.Mesh(new THREE.CircleGeometry(0.7, 6), glow(0x5fffe0, 0.8)); seal.position.set(-0.12, 2.4, 246); seal.rotation.y = -Math.PI / 2; gr.add(seal);
+    gr.position.x = 20.4; this.root.add(gr);
+    const rect = { x0: 19.6, x1: 21.6, z0: 243.8, z1: 248.2, on: true }; this.rects.push(rect);
+    this.ossGrate = { g: gr, rect, target: 0 };
+    // ossuary: skull walls, golden candles, the lantern altar
+    const altar = new THREE.Group();
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.3, 1, 8), toon(0x6a5a40)); st.position.y = 0.5; outline(st, 0.04); altar.add(st);
+    const lan = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.55, 0.4), glow(0x5fffe0, 2.2, { unique: true })); lan.position.y = 1.35; altar.add(lan);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.25, 4), toon(0x2a2418)); cap.position.y = 1.75; cap.rotation.y = Math.PI / 4; altar.add(cap);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2, 2.2, 40), glow(0xffd27a, 1.2)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; altar.add(ring);
+    altar.position.set(30, 0, 246); this.root.add(altar); this.circles.push({ x: 30, z: 246, r: 1.3 });
+    this.lanternAltar = { obj: altar, lan, pos: new THREE.Vector3(30, 0, 246) };
+    const skull = new THREE.SphereGeometry(0.16, 7, 6), sk = toon(0xe8dcc0);
+    const skulls = new THREE.InstancedMesh(skull, sk, 120); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(1, 0.9, 1), Pp = new THREE.Vector3();
+    for (let i = 0; i < 120; i++) { const side = i % 3; const u = Math.random();
+      if (side === 0) Pp.set(33.6, 0.3 + Math.random() * 3.6, 239.5 + u * 13); else if (side === 1) Pp.set(22.5 + u * 11, 0.3 + Math.random() * 3.6, 239.4); else Pp.set(22.5 + u * 11, 0.3 + Math.random() * 3.6, 252.6);
+      E.set(0, Math.random() * 6, 0); Q.setFromEuler(E); M.compose(Pp, Q, S); skulls.setMatrixAt(i, M); }
+    this.root.add(skulls);
+    this.candles(25, 241, 6, 0xffd27a); this.candles(25, 251, 6, 0xffd27a); this.candles(32.5, 241, 5, 0xffd27a); this.candles(32.5, 251, 5, 0xffd27a);
+    this.torch(33.4, 246, 0, 0xffd27a);
+    // crypt (mini boss): ring of tombs, hanging censers
+    for (const [x, z] of [[-11, 281], [11, 281], [-11, 297], [11, 297]]) this.sarcophagus(x, z, Math.PI / 2);
+    for (const [x, z] of [[-13.2, 285], [13.2, 285], [-13.2, 293], [13.2, 293]]) this.torch(x, z, 0, 0x5fffe0);
+    const dais = new THREE.Mesh(new THREE.RingGeometry(6.5, 6.9, 48), glow(0x5fffe0, 0.9)); dais.rotation.x = -Math.PI / 2; dais.position.set(0, 0.08, 289); this.root.add(dais);
+    this.candles(-6, 289, 6); this.candles(6, 289, 6);
+    // bride's altar: petal-strewn pool, broken wedding arch, pews, candle rows
+    const pool = new THREE.Mesh(new THREE.RingGeometry(10.5, 11, 64), glow(0xc8b0ff, 1.1)); pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.08, 334); this.root.add(pool);
+    const pool2 = new THREE.Mesh(new THREE.RingGeometry(4.4, 4.6, 6), glow(0x5fffe0, 0.9)); pool2.rotation.x = -Math.PI / 2; pool2.position.set(0, 0.081, 334); this.root.add(pool2);
+    this.brideRunes = [pool, pool2];
+    const arch = new THREE.Group(); const marble = toon(0xe0dcf0);
+    for (const x of [-4, 4]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 7, 10), marble); c.position.set(x, 3.5, 0); outline(c, 0.04); arch.add(c); }
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(4, 0.45, 8, 24, Math.PI * 0.82), marble); arc.position.y = 7; arc.rotation.z = 0.05; outline(arc, 0.04); arch.add(arc);
+    const vine = new THREE.Mesh(new THREE.TorusGeometry(4, 0.12, 5, 24, Math.PI * 0.82), toon(0x3a4a3a)); vine.position.y = 7; arch.add(vine);
+    for (let i = 0; i < 9; i++) { const r = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 5), toon(0x8a3a5a)); const a = 0.1 + i * 0.28; r.position.set(Math.cos(a) * 4, 7 + Math.sin(a) * 4, 0.2); arch.add(r); }
+    arch.position.set(0, 0, 349); this.root.add(arch);
+    for (const x of [-4, 4]) this.circles.push({ x, z: 349, r: 0.7 });
+    for (const z of [318, 324]) for (const x of [-15, -10, 10, 15]) { this.box(3.4, 0.5, 0.8, 0x4a3a4a, x, 0.5, z, 0, 0.02); this.box(3.4, 1, 0.15, 0x4a3a4a, x, 0.9, z - 0.4, 0, 0.02); this.block(x - 1.8, x + 1.8, z - 0.6, z + 0.5); }
+    for (const [x, z] of [[-17, 340], [17, 340], [-17, 330], [17, 330], [-8, 348], [8, 348]]) this.candles(x, z, 7, 0xc8b0ff);
+    for (const [x, z] of [[-19.2, 322], [19.2, 322], [-19.2, 344], [19.2, 344]]) this.torch(x, z, 0, 0xb8a0ff);
+    for (const [x, z] of [[-15, 315], [15, 315], [-15, 349], [15, 349]]) this.pillar(x, z, 1.1, 9);
+    const petal = new THREE.PlaneGeometry(0.14, 0.1);
+    const petals = new THREE.InstancedMesh(petal, toon(0xf0d8e8), 240); const Mp = new THREE.Matrix4();
+    for (let i = 0; i < 240; i++) { Pp.set(-18 + Math.random() * 36, 0.09, 314 + Math.random() * 36); E.set(-Math.PI / 2, 0, Math.random() * 6); Q.setFromEuler(E); Mp.compose(Pp, Q, new THREE.Vector3(1, 1, 1)); petals.setMatrixAt(i, Mp); }
+    this.root.add(petals);
+    // the next stair (Floor 3, sealed for now)
+    const door = new THREE.Mesh(new THREE.BoxGeometry(8, 10, 0.6), toon(0x2a2236)); door.position.set(0, 5, 352.3); outline(door, 0.05); this.root.add(door);
+    const ds = new THREE.Mesh(new THREE.BoxGeometry(0.1, 9, 0.1), glow(0xc8b0ff, 1.6, { unique: true })); ds.position.set(0, 5, 351.95); this.root.add(ds);
+    this.f2Door = ds;
+    // scattered bones/rocks in the crypts
+    const rock = new THREE.DodecahedronGeometry(0.3, 0), rk = new THREE.InstancedMesh(rock, toon(0x3a4a4c), 90);
+    for (let i = 0; i < 90; i++) { const R = ROOMS[['f2nave', 'f2crypt', 'f2entry', 'f2altar'][i % 4]]; const side = i % 2;
+      Pp.set(side ? R.x0 + 0.7 + Math.random() : R.x1 - 0.7 - Math.random(), 0.08, R.z0 + 1 + Math.random() * (R.z1 - R.z0 - 2)); E.set(Math.random() * 3, Math.random() * 3, 0); Q.setFromEuler(E); const sc = 0.5 + Math.random() * 1.4; Mp.compose(Pp, Q, new THREE.Vector3(sc, sc * 0.7, sc)); rk.setMatrixAt(i, Mp); }
+    this.root.add(rk);
+  }
+  updateFloor2(dt, t) {
+    for (const B of this.bells) {
+      B.swing *= Math.exp(-dt * 1.2); B.pivot.rotation.z = Math.sin(t * 5) * B.swing * 0.5;
+      const lit = t - B.rungT < 12 || this.ossuaryOpen;
+      if (!lit && B.rungT > 0) { B.rungT = -99; B.rim.material.color.setRGB(0.5, 1.4, 1.3); B.rune.material.color.setRGB(0.2, 0.7, 0.65); }
+    }
+    if (this.ossGrate) { const G = this.ossGrate.g; G.position.y += (this.ossGrate.target - G.position.y) * (1 - Math.exp(-dt * 2)); }
+    if (this.lanternAltar) { const L = this.lanternAltar.lan; L.visible = !this.game.flags.lanternTaken; L.rotation.y += dt; L.position.y = 1.35 + Math.sin(t * 2) * 0.06; }
+    if (this.brideRunes) this.brideRunes[1].rotation.z -= dt * 0.25;
+  }
   updateAtmosphere(dt, playerPos, renderer, force) {
     if (!force) { const z = this.zoneOverride || this.zoneAt(playerPos); if (z !== this.zone) { this.zone = z; this.game.onZoneChange?.(z); } }
     const T = ZONES[force || this.zone], A = this.atmo, k = force ? 1 : 1 - Math.exp(-dt * 2.2);
@@ -691,10 +860,11 @@ export class World {
       G.seal.material.opacity = G.open ? 0 : 0.07 + Math.sin(t * 3) * 0.03;
     }
     if (this.arenaRunes) this.arenaRunes[1].rotation.z += dt * 0.2;
+    this.updateFloor2(dt, t);
     if (this.facadeRune) this.facadeRune.rotation.z += dt * 0.15;
     if (this.fountainCrystal) { this.fountainCrystal.rotation.y += dt * 0.8; this.fountainCrystal.position.y = 3.3 + Math.sin(t * 1.5) * 0.12; }
     if (this.assocEmblem) this.assocEmblem.rotation.z += dt * 0.3;
     if (this.altar) this.altar.children[1].material.color.setRGB(1.0 + Math.sin(t * 2) * 0.25, 0.4, 0.9);
-    for (const b of this.breakables) b.crackMat.color.offsetHSL(0, 0, 0);
+    for (const b of this.breakables) b.crackMat?.color.offsetHSL(0, 0, 0);
   }
 }

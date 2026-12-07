@@ -1,12 +1,12 @@
 // Enemies: mobs, mini boss, gatekeeper. Telegraphed attacks, posture/groggy, attack tokens.
 import * as THREE from 'three';
 import { ENEMIES } from './data.js';
-import { buildGloomling, buildGrunt, buildHound, buildWarden, buildIgnar, animateHound, blankPose, locomotion, lerpPose, applyPose, blobShadow } from './models.js';
+import { buildGloomling, buildGrunt, buildHound, buildWarden, buildIgnar, buildDrowned, buildGhoul, buildWisp, buildBellringer, buildBride, animateHound, blankPose, locomotion, lerpPose, applyPose, blobShadow } from './models.js';
 import { lerpAngle } from './player.js';
 import { sfx } from '../engine/audio.js';
 
 const PI = Math.PI;
-const BUILD = { gloomling: buildGloomling, grunt: buildGrunt, hound: buildHound, warden: buildWarden, ignar: buildIgnar };
+const BUILD = { gloomling: buildGloomling, grunt: buildGrunt, hound: buildHound, warden: buildWarden, ignar: buildIgnar, drowned: buildDrowned, ghoul: buildGhoul, wisp: buildWisp, bellringer: buildBellringer, bride: buildBride };
 const ease = (t) => t * t * (3 - 2 * t);
 const BO = PI / 2;
 // windup (W) and strike (S) poses per attack name
@@ -30,6 +30,15 @@ const POSES = {
 POSES.double = POSES.slash; POSES.combo = POSES.slash; POSES.cleave = POSES.slash; POSES.pounce = POSES.claw;
 POSES.slam = { W: { body: [-0.2, 0, 0], spine: [-0.45, 0, 0], shR: [-3.0, 0, 0.3], elR: [-0.3, 0, 0], wrR: [BO, 0, 0], shL: [-3.0, 0, -0.3], elL: [-0.3, 0, 0], bodyY: 0.1 },
                S: { body: [0.55, 0, 0], spine: [0.65, 0, 0], shR: [-0.7, 0, 0.35], wrR: [BO + 0.4, 0, 0], shL: [-0.7, 0, -0.35], hipL: [-1.2, 0, 0], knL: [1.3, 0, 0], hipR: [0.6, 0, 0], knR: [1.2, 0, 0], bodyY: -0.45 } };
+
+// Day 6 attacks
+POSES.grab = { W: { body: [-0.1, 0, 0], spine: [-0.3, 0, 0], shL: [-1.6, 0, 0.7], shR: [-1.6, 0, -0.7], elL: [-0.2, 0, 0], elR: [-0.2, 0, 0], bodyY: 0.02 },
+               S: { body: [0.45, 0, 0], spine: [0.5, 0, 0], shL: [-1.5, 0, 0.15], shR: [-1.5, 0, -0.15], elL: [-0.1, 0, 0], elR: [-0.1, 0, 0], hipL: [-1.0, 0, 0], knL: [0.9, 0, 0], bodyY: -0.15 } };
+POSES.touch = POSES.claw; POSES.bolt = POSES.claw; POSES.toll = POSES.slam;
+POSES.lament = { W: { body: [-0.25, 0, 0], spine: [-0.5, 0, 0], neck: [-0.5, 0, 0], shL: [-0.6, 0, 1.4], shR: [-0.6, 0, -1.4], elL: [-0.8, 0, 0], elR: [-0.8, 0, 0], bodyY: 0.1 },
+                 S: { body: [0.1, 0, 0], spine: [0.2, 0, 0], neck: [-0.7, 0, 0], shL: [-0.3, 0, 2.2], shR: [-0.3, 0, -2.2], elL: [0, 0, 0], elR: [0, 0, 0], bodyY: 0.2 } };
+POSES.volley = { W: { spine: [0, -0.5, 0], shR: [-2.4, 0, -0.6], elR: [-0.4, 0, 0], wrR: [BO, 0, 0], shL: [-1.4, 0, 0.8], elL: [-0.6, 0, 0] },
+                 S: { body: [0.2, 0, 0], spine: [0.1, 0.6, 0], shR: [-1.4, 0, -0.2], wrR: [BO, 0, 0], shL: [-1.4, 0, 0.3], elL: [0, 0, 0] } };
 
 export const ENEMY_POSES = POSES;
 let uid = 0;
@@ -108,8 +117,12 @@ export class Enemy {
         this.yaw = lerpAngle(this.yaw, toYaw, 1 - Math.exp(-dt * (this.boss ? 5 : 8)));
         const atk = this.cool <= 0 ? this.pickAttack(dist) : null;
         if (atk && (this.boss || g.requestToken(this))) { this.startWindup(atk, 0); break; }
-        const want = this.boss ? 2.2 : (g.tokenFree() ? 1.2 : 3.2);
-        if (dist > want + this.radius) {
+        const want = this.D.ranged ? this.D.ranged.keep : this.boss ? 2.2 : (g.tokenFree() ? 1.2 : 3.2);
+        if (this.D.ranged && dist < want - 2.5) { // kite: drift away from the player
+          const ay = toYaw + PI + Math.sin(this.time * 0.9 + this.id) * 0.8;
+          move = this.speed * 0.75;
+          g.world.move(this.pos, Math.sin(ay) * move * dt, Math.cos(ay) * move * dt, this.radius);
+        } else if (dist > want + this.radius) {
           move = this.speed * this.speedMul;
           g.world.move(this.pos, Math.sin(this.yaw) * move * dt, Math.cos(this.yaw) * move * dt, this.radius);
         } else if (!this.boss && !this.hasToken) { // circle around player while waiting for a token
@@ -172,8 +185,9 @@ export class Enemy {
         break;
       }
       case 'transition': {
-        if (this.t > 0.4 && !this.roared) { this.roared = true; sfx.roar(); g.shake(0.8, 1.2); g.vfx.ring(this.pos, 0xff3a20, { r0: 1, r1: 14, dur: 1.0, width: 0.2 }); g.vfx.flashLight(this.pos, 0xff4020, 60, 1.2, 25); }
-        if (Math.random() < 0.9) g.vfx.embers(this.pos, 0xff5a20, 3, 2.5, 4, 0.4, 1);
+        const tc = this.type === 'bride' ? 0xb8a0ff : 0xff3a20;
+        if (this.t > 0.4 && !this.roared) { this.roared = true; sfx.roar(); g.shake(0.8, 1.2); g.vfx.ring(this.pos, tc, { r0: 1, r1: 14, dur: 1.0, width: 0.1 }); g.vfx.flashLight(this.pos, tc, 60, 1.2, 25); }
+        if (Math.random() < 0.9) g.vfx.embers(this.pos, this.type === 'bride' ? 0x5fffe0 : 0xff5a20, 3, 2.5, 4, 0.4, 1);
         if (this.t >= 2.4) { this.setState('chase'); this.cool = 0.1; }
         break;
       }
@@ -201,12 +215,27 @@ export class Enemy {
 
     // boss extras
     if (this.type === 'ignar' && this.phase2 && Math.random() < dt * 14) g.vfx.embers(this.pos, 0xff4a1a, 1, 1.6, 2.5, 0.35, 0.8);
+    if (this.type === 'bride' && Math.random() < dt * (this.phase2 ? 14 : 5)) g.vfx.embers(this.pos.clone().setY(0.2), this.phase2 ? 0x5fffe0 : 0xc8b0ff, 1, 1.4, 1.8, 0.3, 0.6);
+    if (this.type === 'wisp' && !this.dead && Math.random() < dt * 6) g.vfx.embers(this.pos.clone().setY(this.pos.y + 0.9), 0x5fffe0, 1, 0.3, 0.8, 0.18, 0.6);
     return true;
   }
 
   animate(dt) {
     const r = this.rig;
     if (r.root.userData.s0 === undefined) r.root.userData.s0 = r.root.scale.x;
+    if (r.float) { // wisps: bob, lean into attacks, flare on windup
+      const ex = r.extras, t = this.time;
+      let y = 1.25 + Math.sin(t * 2.4 + this.id) * 0.12, lean = this.moveSpeed * 0.35, flare = 1;
+      if (this.state === 'windup') { flare = 1 + Math.min(1, this.t / this.windup) * 0.6; lean = -0.3; }
+      else if (this.state === 'attack') { lean = 0.5; flare = 1.5; }
+      else if (this.state === 'groggy') { y = 0.55; lean = 0.6; flare = 0.6; }
+      else if (this.state === 'dead') { y = 1.25 - Math.min(1, this.t) * 0.9; flare = Math.max(0.05, 1 - this.t); }
+      else if (this.state === 'hurt' || this.state === 'stagger') lean = -0.5;
+      r.body.position.y = y; r.body.rotation.x = lean;
+      ex.core.scale.setScalar(flare * (1 + Math.sin(t * 9) * 0.06)); ex.halo.scale.setScalar(flare * (1 + Math.sin(t * 5) * 0.1));
+      ex.veil.rotation.y = Math.sin(t * 1.5) * 0.2;
+      return;
+    }
     if (r.quad) {
       let action = null;
       if (this.state === 'windup') action = { name: 'windup', t: this.t / this.windup };
@@ -291,6 +320,15 @@ export class Enemy {
     const g = this.game, P = g.player;
     if (this.tele) { this.tele.alive = false; this.tele = null; }
     const dx = P.pos.x - this.pos.x, dz = P.pos.z - this.pos.z, dist = Math.hypot(dx, dz);
+    if (a.shot) { // ranged: spirit bolts (parryable unless red)
+      const n = a.shot.n || 1, spread = a.shot.spread || 0;
+      for (let i = 0; i < n; i++) {
+        const yaw = this.yaw + (n > 1 ? (i / (n - 1) - 0.5) * spread : 0);
+        g.spawnEnemyShot(this, a, yaw);
+      }
+      sfx.swing(0.6);
+      return;
+    }
     let hit = false;
     if (a.aoe) hit = dist <= a.range + P.radius && P.pos.y < 1.0; // shockwaves can be jumped over
     else {
@@ -307,6 +345,8 @@ export class Enemy {
       sfx.swing(this.boss ? 1.5 : 0.8);
     }
     if (this.type === 'ignar' && this.phase2 && a.name === 'slam') g.spawnFireWave(this.pos.clone(), 16, 1.7, this);
+    if (this.D.phase2?.tideWave && this.phase2 && (a.name === 'lament' || (a.name === 'combo' && this.comboLeft <= 1))) g.spawnFireWave(this.pos.clone(), 15, 1.9, this, 'tide');
+    if (a.name === 'toll') { g.vfx.ring(this.pos, 0x5fffe0, { r0: 1, r1: a.range + 2, dur: 0.6, width: 0.08, opacity: 0.6 }); }
     if (!hit) return;
     const lvF = Math.min(1.35, Math.max(0.75, 1 + (this.level - P.stats.level) * 0.04));
     const raw = this.atk * a.mult * lvF * (100 / (100 + P.def)) * (0.9 + Math.random() * 0.2);
@@ -381,6 +421,7 @@ export class Enemy {
       this.rig.extras.visor?.material.color.setRGB(6, 1.2, 0.4);
       this.rig.extras.core?.material.color.setRGB(6, 2, 0.6);
       this.game.onBossPhase2(this);
+      if (this.D.phase2.summon) setTimeout(() => { if (!this.dead) this.game.summonAdds?.(this, this.D.phase2.summon, 3); }, 1600);
       return dmg;
     }
     // mobs flinch (not out of red/super-armored attacks)

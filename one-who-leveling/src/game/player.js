@@ -144,10 +144,10 @@ export class Player {
     if (!Array.isArray(s.slotsBy[wt]) || s.slotsBy[wt].length !== 4) s.slotsBy[wt] = DEFAULT_SLOTS[wt].slice();
     s.slots = s.slotsBy[wt];
     for (const k in J.stats || {}) bonus[k] += J.stats[k];
-    this.regen = 0;
+    this.regen = 0; this.mpRegenMul = 1; this.parryMp = 0;
     for (let i = 0; i < eq.length; i++) {
       const it = eq[i], e = s.enh[eqIds[i]] || 0;
-      watk += enhAtk(it, e); def += enhDef(it, e); crit += it.crit || 0; this.regen += it.regen || 0;
+      watk += enhAtk(it, e); def += enhDef(it, e); crit += it.crit || 0; this.regen += it.regen || 0; this.mpRegenMul += it.mpRegen || 0; this.parryMp += it.parryMp || 0;
       for (const k in it.stats || {}) bonus[k] += it.stats[k];
     }
     this.total = { STR: s.STR + bonus.STR, AGI: s.AGI + bonus.AGI, VIT: s.VIT + bonus.VIT, INT: s.INT + bonus.INT, SEN: s.SEN + bonus.SEN };
@@ -238,7 +238,7 @@ export class Player {
     this.comboTimer = Math.max(0, this.comboTimer - dt);
     if (this.comboTimer <= 0 && !this.action) this.comboStep = 0;
     if (!this.dead) {
-      this.mp = Math.min(this.maxMp, this.mp + dt * (1.1 + this.total.INT * 0.06) * (this.passive('manaflow') ? 1.4 : 1));
+      this.mp = Math.min(this.maxMp, this.mp + dt * (1.1 + this.total.INT * 0.06) * (this.passive('manaflow') ? 1.4 : 1) * (this.mpRegenMul || 1) * (this.game.bots?.mpMul() || 1));
       if (this.regen && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + this.regen * dt);
     }
     if (this.stealthT > 0) { this.stealthT -= dt; if (this.stealthT <= 0) this.breakStealth(); }
@@ -854,7 +854,7 @@ export class Player {
     g.vfx.ring(this.pos, 0x9fe3ff, { r0: 0.4, r1: 3.2, dur: 0.3, width: 0.06, opacity: 0.55 });
     g.vfx.flashLight(tip, 0xcfefff, 25, 0.3, 8);
     g.ui.damageNumber(this.pos, 2.6, 'PERFECT', 'perfect');
-    this.mp = Math.min(this.maxMp, this.mp + 8);
+    this.mp = Math.min(this.maxMp, this.mp + 8 + (this.parryMp || 0));
     if (this.parryHeal) { const h = Math.round(this.maxHp * this.parryHeal); this.hp = Math.min(this.maxHp, this.hp + h); g.ui.damageNumber(this.pos, 1.6, '+' + h, 'heal'); }
     this.counterTimer = 1.4;
     this.yaw = this.targetYaw = Math.atan2(enemy.pos.x - this.pos.x, enemy.pos.z - this.pos.z);

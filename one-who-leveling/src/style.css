@@ -533,3 +533,26 @@ select { background: #061428; color: #e8f6ff; border: 1px solid var(--sys); padd
 .tw-bar.gold i { background: linear-gradient(90deg, #c88a1a, #ffd27a); }
 .tw-bar span { position: relative; display: block; text-align: center; font-size: calc(var(--u)*1.9); font-weight: 800; line-height: calc(var(--u)*2.6); }
 .tw.nira p { font-size: calc(var(--u)*2.5); margin: 0; }
+
+/* ---------------- Day 6: world chat + social window ---------------- */
+#chat { margin-top: calc(var(--u)*1); display: flex; flex-direction: column; gap: 2px; pointer-events: auto; max-width: calc(var(--u)*52); }
+#chat .cl { font-size: calc(var(--u)*2.15); line-height: 1.3; color: #e4eef8; background: linear-gradient(90deg, rgba(4,10,24,.72), rgba(4,10,24,0)); padding: 1px calc(var(--u)*1.2);
+  text-shadow: 0 0 3px #000; transition: opacity 1.4s; animation: clIn .3s ease-out; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#chat .cl.fade { opacity: 0; }
+@keyframes clIn { from { transform: translateX(-10px); opacity: 0; } }
+.cl.sys b { color: #ffd27a !important; }
+.cl.guild { color: #b8ffcc !important; }
+.cl.me { color: #bfe8ff; }
+.tw.social .sys-btn.sm { padding: calc(var(--u)*0.6) calc(var(--u)*1.4); font-size: calc(var(--u)*2.1); min-width: 0; }
+.tw-tabs.wrap { flex-wrap: wrap; }
+.tw-list.rank { gap: 3px; }
+.tw-row.rk { padding: calc(var(--u)*0.5) calc(var(--u)*1.2); }
+.tw-row.rk.me { border-color: rgba(87,199,255,.85); background: rgba(87,199,255,.14); }
+.rk-n { width: calc(var(--u)*4.5); text-align: center; font-weight: 900; font-size: calc(var(--u)*2.8); color: #8fb2cc; flex-shrink: 0; }
+.tw-row.top1 .rk-n { color: #ffd84a; } .tw-row.top2 .rk-n { color: #dfe6f0; } .tw-row.top3 .rk-n { color: #e0a070; }
+.rk-v { font-weight: 800; color: #ffd27a; font-size: calc(var(--u)*2.3); flex-shrink: 0; }
+.chat-log { display: flex; flex-direction: column; gap: 3px; max-height: calc(var(--u)*34); overflow-y: auto; padding: calc(var(--u)*1); background: rgba(0,0,0,.3); border: 1px solid rgba(87,199,255,.2); }
+.chat-log .cl { font-size: calc(var(--u)*2.3); color: #dfe8f2; }
+.g-make { display: flex; gap: calc(var(--u)*1); margin-top: 4px; }
+.g-make input, .g-make select { background: rgba(0,0,0,.5); color: #e8f4ff; border: 1px solid rgba(87,199,255,.4); padding: 4px 8px; font: inherit; font-size: calc(var(--u)*2.3); min-width: 0; }
+.g-make input { flex: 1; }

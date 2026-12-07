@@ -214,7 +214,7 @@ export class UI {
   }
   render() {
     const k = this.openWin;
-    const titles = { status: 'STATUS', inventory: 'INVENTORY', skills: 'SKILL', pause: 'MENU', ...this.game.town.titles };
+    const titles = { status: 'STATUS', inventory: 'INVENTORY', skills: 'SKILL', pause: 'MENU', ...this.game.town.titles, ...this.game.bots.titles };
     this.el.winTitle.textContent = titles[k] || k;
     const body = this.el.winBody;
     if (k === 'status') body.innerHTML = this.statusHTML();
@@ -222,6 +222,7 @@ export class UI {
     if (k === 'skills') body.innerHTML = this.skillsHTML();
     if (k === 'pause') body.innerHTML = this.pauseHTML();
     if (this.game.town.titles[k]) body.innerHTML = this.game.town.html(k);
+    if (k === 'social') body.innerHTML = this.game.bots.html();
     body.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); this.doAction(b.dataset.do, b.dataset.arg); }));
   }
   doAction(a, arg) {
@@ -241,6 +242,7 @@ export class UI {
     if (a === 'use') { const it = P.inv[this.selItem]; this.close(); this.game.input.queue.push(it && it.id === 'mana_potion' ? 'mpot' : 'potion'); return; }
     if (a === 'town') { this.close(); this.game.resultsOpen = false; this.game.paused = false; this.game.goTown(); return; }
     if (this.game.town.act(a, arg)) { this.render(); return; }
+    if (this.game.bots.act(a, arg)) { this.render(); return; }
     if (a === 'music') setMusic(!isMusicOn());
     if (a === 'restart') { location.reload(); return; }
     if (a === 'resume') { this.close(); return; }

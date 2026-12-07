@@ -79,6 +79,15 @@ Setiap **lantai** Menara berisi:
 | Mini Boss | **Gorrath, Chain Warden** | Raksasa berantai: hantaman, sapuan rantai 360° |
 | High Boss | **Ignar** | 2 fase. Fase 2 api merah: gelombang api, kombo lebih cepat |
 
+### Tier musuh — Lantai 2 (Hari 6)
+| Tier | Nama | Ciri |
+|---|---|---|
+| Mob | **Drowned** | Mayat tenggelam, lambat tapi tebal. Cengkeraman MERAH (dodge) |
+| Mob | **Wisp** | Roh cahaya melayang, menjaga jarak & menembakkan bola cahaya (bisa di-parry) |
+| Mob | **Grave Ghoul** | Cepat, cakaran beruntun |
+| Mini Boss | **Ossian, the Hollow Bellringer** | Raksasa pembawa lonceng. Dentang lonceng = area MERAH luas |
+| High Boss | **The Mourning Bride** | 2 fase. Tusukan & Ratapan MERAH, rentetan 5 bola cahaya. Fase 2: gelombang pasang + memanggil 3 Wisp |
+
 ---
 
 ## 4. Sistem Pertarungan (inti)
@@ -230,6 +239,25 @@ Kota hub di selatan halaman menara (zona aman, langit *blue hour*, lentera hanga
   - Biaya MP tampil di tombol skill.
   - Tombol 💧 Blue Potion di HUD.
 
+### Lantai 2: Sunken Catacombs (Hari 6)
+Makam terendam air, atmosfer teal dingin; altar Pengantin berwarna ungu-perak. Akses: **portal hijau** di halaman menara & arena Ignar (muncul setelah Lantai 1 selesai).
+- **Alur:** tangga masuk → **Aula Tenggelam** (3 gelombang Drowned/Wisp/Ghoul) → kripta lonceng (**Ossian**) → lorong kelopak → **altar pernikahan (Mourning Bride)**.
+- **Hidden Piece (Origin):** tiga lonceng di Aula Tenggelam. Pukul ketiganya dalam 12 detik → jeruji timur terbuka → **Ossuary Para Pembawa Lentera** → item Origin **Lantern of the Drowned** (SEN/INT +8, VIT +4, perfect parry +12 MP, regen MP +20%) + Fragment of Origin.
+- **Cerita:** Sang Pengantin mengenali mata biru Viar. Rogan pernah berjanji membawa pulang tunangannya, **Aldren**, dari puncak Menara. Setelah kalah, ia memberi petunjuk: Rogan meninggalkan sesuatu di **Lantai 3 (Ashen Forest)** untuk "anak yang bermata sama". Penutup: data Asosiasi Viar yang diubah **M. Fenn** (Mira menyembunyikan status Viar).
+- **Item baru:** Tide Blade, Drowned Trident, Requiem Staff, Veil Daggers, **Bride's Sorrow** (r4), Bellringer Mail, **Mourning Veil** (r4), Pearl Ring (regen MP).
+- **Bounty & gosip baru** (muncul setelah Lantai 1): Wisp, Drowned, Ossian; gosip lonceng & kisah Pengantin.
+- Trial of Echoes: setelah Lantai 2 dikunjungi, mob Lantai 2 ikut muncul (gelombang 8+); echo boss Pengantin/Ossian setelah Lantai 2 selesai.
+
+### Nuansa MMO (Hari 6)
+Semua disimulasikan secara lokal (offline), jadi dunia terasa hidup tanpa server.
+- **Hunter lain (bot):** 30 hunter dengan nama, Job (Swordsman/Lancer/Mage/Rogue/Priest), level & guild. Mereka berjalan-jalan dan diam di kota, halaman menara, dan pintu masuk Lantai 2, dengan name tag & balon chat di atas kepala. Level mereka naik seiring waktu bermain.
+- **World chat (HUD kiri):** 3 baris terakhir, memudar. Obrolan acak (jual-beli, cari party, tips), percakapan antar-bot, dan **reaksi dunia** saat pemain mengalahkan Ignar/Pengantin, menempa +7 ke atas, atau mencetak rekor Trial. Pengumuman menyebut pelakunya **"hunter TAK DIKENAL"** karena data Viar disegel Asosiasi. Ketuk chat untuk membuka log.
+- **Tombol SO (Sosial):**
+  - **Ranking:** Level / Power / Trial, termasuk pemain (hanya terlihat olehmu, publik melihat "Rank F · Lv.??").
+  - **Guild:** gabung *Fajar Perak* (EXP +4%/lv), *Lentera Kota* (Gold +5%/lv), *Taring Besi* (Regen MP +6%/lv, syarat Lv.12), atau **dirikan guild sendiri** (1.500 G, Lv.10, pilih buff; anggota bot bergabung seiring waktu). Level guild 1–5 naik lewat donasi Gold, absen harian, dan aktivitas anggota. Ada daftar anggota & kontribusi.
+  - **Chat:** log + quick chat ("Halo semua!", "LF party Lantai 2", dll.) yang dibalas para bot.
+- Guild, log chat & waktu dunia ikut tersimpan.
+
 ### Trial of Echoes (Hari 3)
 Arena tanpa akhir setelah Lantai 1 selesai (portal di halaman menara / arena). Gema monster ber-level sesuai pemain, echo boss tiap 5 gelombang (Warden, lalu Ignar tiap 10). Atmosfer sendiri: teal–ungu dingin.
 
@@ -255,5 +283,5 @@ Arena tanpa akhir setelah Lantai 1 selesai (portal di halaman menara / arena). G
 | **3** ✅ | Skill 5–10 Swordsman, mastery ★ & slot skill, **Skill Fusion** (3 resep), Hidden Job **Mirror Blade**, cut-in skill, **Trial of Echoes** |
 | **4** ✅ | **Origin System multi-job**: Lancer, Mage, Assassin (combo dasar, 6 skill/job termasuk pasif & ultimate), 13 senjata baru, ganti Job lewat senjata, slot skill per Job, cutscene Dorr |
 | **5** ✅ | **Distrik Kaki Menara** (kota hub, langit blue-hour sendiri): toko & gosip Grell, enhancement +1~+10 & crafting Bram, papan bounty Mira (bisa diulang), cerita obat Ibu (Nira), Blue Potion, tombol *Kembali ke Kota* · fix gerbang arena setelah Ignar · balance MP kombo udara |
-| 6 | Lantai 2, nuansa MMO (pemain bot, world chat, guild, ranking) |
+| **6** ✅ | **Lantai 2 Sunken Catacombs** (Drowned, Wisp penembak, Ghoul, mini boss Ossian, Gatekeeper **Mourning Bride** 2 fase, puzzle 3 lonceng → item Origin Lantern of the Drowned, 3 cutscene baru) · **nuansa MMO**: hunter bot di kota/halaman/Lantai 2, world chat dengan reaksi dunia, guild (gabung/dirikan, buff, donasi), ranking Level/Power/Trial, quick chat |
 | 7 | Save/Load penuh, balancing, optimasi HP, deploy |

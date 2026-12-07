@@ -316,14 +316,15 @@ export class VFX {
     return { obj, dispose: () => { this.scene.remove(obj); g.dispose(); m.dispose(); } };
   }
   /** expanding wall of fire ring (boss phase 2) */
-  fireWave(pos, maxR, dur) {
+  fireWave(pos, maxR, dur, style) {
+    const c1 = style === 'tide' ? 'vec3(0.1, 0.6, 1.0)' : 'vec3(1.0, 0.25, 0.05)', c2 = style === 'tide' ? 'vec3(0.6, 1.0, 0.95)' : 'vec3(1.0, 0.85, 0.3)';
     const g = new THREE.CylinderGeometry(1, 1, 1.6, 48, 1, true).translate(0, 0.8, 0);
     const m = new THREE.ShaderMaterial({
       uniforms: { t: { value: 0 }, opacity: { value: 1 } },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);} `,
       fragmentShader: `varying vec2 vUv; uniform float t; uniform float opacity;
         void main(){ float f = sin(vUv.x * 80.0 + t * 10.0) * 0.5 + 0.5; float a = (1.0 - vUv.y) * (0.5 + f * 0.5) * opacity;
-          vec3 c = mix(vec3(1.0, 0.25, 0.05), vec3(1.0, 0.85, 0.3), (1.0 - vUv.y) * f); gl_FragColor = vec4(c * 2.2, a); }`,
+          vec3 c = mix(${c1}, ${c2}, (1.0 - vUv.y) * f); gl_FragColor = vec4(c * 2.2, a); }`,
       transparent: true, blending: ADD, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
     });
     const obj = new THREE.Mesh(g, m); obj.position.set(pos.x, 0, pos.z); obj.scale.set(0.5, 1, 0.5);

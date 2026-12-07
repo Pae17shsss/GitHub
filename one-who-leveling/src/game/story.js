@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { poseRig, frameRig } from './cutscene.js';
 import { POSE_LIB } from './player.js';
 import { ENEMY_POSES } from './enemy.js';
-import { buildIgnar } from './models.js';
+import { buildIgnar, buildBride } from './models.js';
 import { NPC_POSES } from './npc.js';
 
 const PI = Math.PI;
@@ -155,6 +155,90 @@ export function ignarDefeatPages(g, pos) {
       { art: 'black', text: 'Sementara itu,\ndi kaki Menara…' },
       { from: 'r', shot: { setup: () => npcPose(dorr), frame: () => ({ ...frameRig(dorr.rig, { dist: 1.9, yaw: -0.7, h: -0.6, lookY: 0.35, fov: 36 }), zone: 'gate' }) },
         bubbles: [{ kind: 'think', t: '(Rogan. Anakmu sudah melewati gerbang pertama.)', x: 6, y: 8, w: 40 }] },
+    ] },
+  ];
+}
+
+// ---------------------------------------------------------------- floor 2: mini boss
+export function bellringerPages(g, b) {
+  const P = g.player;
+  const setup = (pose = ENEMY_POSES.roar) => () => { faceTo(P, b.pos.x, b.pos.z); viar(g, POSE_LIB.ready); poseRig(b.rig, pose); b.obj.rotation.y = b.yaw = Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z); };
+  return [
+    { dark: true, layout: 'h2', panels: [
+      { shot: { setup: setup(ENEMY_POSES.heavy.W), frame: () => ({ ...frameRig(b.rig, { dist: 7, yaw: 0.5, h: -2.4, lookY: 0.1, fov: 46 }), keyI: 1.1 }) },
+        fx: ['shake'], sound: ['gate'], sfx: { t: 'DOOONG…', x: 30, y: 20, rot: -8, style: 'blue', size: 11 },
+        bubbles: [{ kind: 'boss', who: 'Ossian', t: 'Lonceng sudah dibunyikan. Tamu terakhir akhirnya datang.', x: 42, y: 64, w: 32 }] },
+      { from: 'r', shot: { setup: setup(), frame: () => frameRig(P.rig, { dist: 1.1, yaw: 0.4, fov: 30 }) },
+        bubbles: [{ kind: 'speech', who: 'Viar', t: 'Tamu…? Pesta pernikahan siapa yang diadakan di kuburan banjir?', x: 8, y: 8, w: 42 }] },
+    ] },
+    { dark: true, layout: 'h2', panels: [
+      { shot: { setup: setup(null), frame: () => ({ ...frameRig(b.rig, { dist: 4.5, yaw: -0.3, h: -1.0, lookY: 0.15, fov: 32 }), keyI: 1.1 }) }, tint: 'blue',
+        bubbles: [{ kind: 'boss', who: 'Ossian', t: 'Nyonya kami menunggu mempelainya selama sepuluh tahun. Tak seorang pun boleh lewat sebelum ia datang.', x: 6, y: 60, w: 40 }] },
+      { art: 'system', sysTitle: 'ANALISIS ORIGIN', sound: 'system',
+        text: 'Dentang lonceng (MERAH, area luas) → menjauh / DODGE\nPukulan ganda (KUNING) → PARRY\nWisp menembak bola cahaya → parry tepat = pantulkan MP' },
+    ] },
+  ];
+}
+
+// ---------------------------------------------------------------- floor 2: gatekeeper
+export function bridePages(g, b) {
+  const P = g.player;
+  const setup = (pose = null, eye = 1.6) => () => { faceTo(P, b.pos.x, b.pos.z); viar(g, POSE_LIB.ready, eye); poseRig(b.rig, pose); b.obj.rotation.y = b.yaw = Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z); };
+  return [
+    { dark: true, layout: 'one', panels: [{
+      shot: { setup: setup(), frame: () => ({ cam: [P.pos.x + 1.4, 1.3, P.pos.z - 2.4], look: [b.pos.x, 2.6, b.pos.z], fov: 50 }) },
+      tint: 'blue', sound: 'gate', from: 'z',
+      bubbles: [{ kind: 'narr', t: 'Air sedalam mata kaki. Kelopak putih mengapung di permukaannya. Di ujung lorong, sebuah lengkung pernikahan… dan seseorang yang menunggu.', x: 4, y: 6, w: 44 }],
+    }] },
+    { dark: true, layout: 'h2', panels: [
+      { shot: { setup: setup(), frame: () => ({ ...frameRig(b.rig, { dist: 6.5, yaw: -0.35, h: -0.2, lookY: -0.5, fov: 36 }), keyI: 0.55 }) },
+        bubbles: [{ kind: 'boss', who: 'Sang Pengantin', t: '…Kau datang? Tidak. Matamu biru, tapi kau bukan dia.', x: 6, y: 62, w: 34 }] },
+      { from: 'r', shot: { setup: setup(SHOCK, 2), frame: () => ({ ...frameRig(P.rig, { dist: 1.05, yaw: 0.3, fov: 28 }), keyI: 0.3, bloom: 0.3 }) },
+        fx: ['speed'], bubbles: [{ kind: 'speech', who: 'Viar', t: 'Biru yang sama… lagi. Kau juga kenal Ayahku?', x: 8, y: 8, w: 40 }] },
+    ] },
+    { dark: true, layout: 'h2', panels: [
+      { shot: { setup: setup(), frame: () => ({ ...frameRig(b.rig, { dist: 6, yaw: 0.6, h: -1.8, lookY: -0.4, fov: 42 }), keyI: 0.6 }) }, tint: 'pink',
+        bubbles: [{ kind: 'boss', who: 'Sang Pengantin', t: 'Rogan berjanji membawa pulang Aldren-ku dari puncak. Pria bermata biru itu naik… dan tidak ada yang turun.', x: 50, y: 8, w: 40 }] },
+      { from: 'r', shot: { setup: setup(null, 2.4), frame: () => frameRig(P.rig, { dist: 1.0, yaw: -0.35, fov: 28 }) },
+        bubbles: [{ kind: 'speech', who: 'Viar', t: 'Kalau begitu biar aku yang naik dan menagih janji itu. Tapi kau harus minggir.', x: 6, y: 8, w: 42 }] },
+    ] },
+    { dark: true, layout: 'h2', panels: [
+      { shot: { setup: setup(ENEMY_POSES.thrust.W), frame: () => ({ ...frameRig(b.rig, { dist: 7, yaw: 0.2, h: -2.2, lookY: -0.1, fov: 44 }), keyI: 0.65, bloom: 0.25 }) },
+        fx: ['speed', 'shake'], sound: ['roar'], sfx: { t: 'SHIIING', x: 52, y: 18, rot: -6, style: 'blue', size: 12 },
+        bubbles: [{ kind: 'boss', who: 'Sang Pengantin', t: 'Tidak ada yang lewat sebelum ia pulang. Tidak juga darah Rogan.', x: 6, y: 62, w: 38 }] },
+      { art: 'system', sysTitle: 'ANALISIS ORIGIN', sound: 'system',
+        text: 'Tusukan & Ratapan (MERAH) → DODGE / LOMPAT\nRentetan bola cahaya → PARRY satu per satu\nHP < 50%: gelombang pasang + Wisp dipanggil' },
+    ] },
+  ];
+}
+
+// ---------------------------------------------------------------- after the floor 2 gatekeeper
+export function brideDefeatPages(g, pos) {
+  const P = g.player;
+  let ghost = null;
+  const kneel = () => {
+    if (!ghost) { ghost = buildBride(); g.scene.add(ghost.root); }
+    ghost.root.position.copy(pos); ghost.root.rotation.y = Math.atan2(P.pos.x - pos.x, P.pos.z - pos.z);
+    poseRig(ghost, ENEMY_POSES.groggy); faceTo(P, pos.x, pos.z); viar(g, null);
+  };
+  const drop = () => { if (ghost) { g.scene.remove(ghost.root); ghost = null; } };
+  return [
+    { dark: true, layout: 'h2', panels: [
+      { shot: { setup: kneel, cleanup: drop, frame: () => ({ ...frameRig(ghost, { dist: 5.5, yaw: 0.5, h: -0.8, lookY: -0.3, fov: 40 }), keyI: 0.55 }) }, tint: 'blue',
+        bubbles: [{ kind: 'boss', who: 'Sang Pengantin', t: '…Sepuluh tahun. Airnya dingin sekali, tahu?', x: 6, y: 62, w: 34 }] },
+      { from: 'r', shot: { setup: kneel, cleanup: drop, frame: () => ({ ...frameRig(P.rig, { dist: 1.05, yaw: -0.3, fov: 28 }), keyI: 0.3 }) },
+        bubbles: [{ kind: 'speech', who: 'Viar', t: 'Aku akan menemukan Aldren. Dan Ayahku. Kau sudah boleh istirahat.', x: 8, y: 8, w: 40 }] },
+    ] },
+    { dark: true, layout: 'h2', panels: [
+      { shot: { setup: kneel, cleanup: drop, frame: () => ({ ...frameRig(ghost, { dist: 3.4, yaw: -0.3, h: -0.2, lookY: 0.15, fov: 30 }), keyI: 0.55, bloom: 0.3 }) }, tint: 'pink',
+        bubbles: [{ kind: 'boss', who: 'Sang Pengantin', t: 'Lantai 3, Hutan Abu. Rogan meninggalkan sesuatu di sana untuk "anak yang bermata sama". Sekarang aku mengerti maksudnya.', x: 6, y: 56, w: 42 }] },
+      { from: 'r', art: 'system', sysTitle: 'ORIGIN SYSTEM', sound: ['levelUp'],
+        text: '[ Quest Utama selesai: Pengantin yang Menunggu ]\n[ Fragment of Origin bereaksi… ]\n[ Lantai 3: Ashen Forest — tersegel ]' },
+    ] },
+    { dark: true, layout: 'h2', panels: [
+      { art: 'black', text: 'Sementara itu,\ndi kantor Asosiasi…' },
+      { from: 'r', art: 'system', sysTitle: 'DATA ASOSIASI · RAHASIA', sound: 'system',
+        text: 'Nama: Mah Mate Viar\nRank: F (porter)\nCatatan kenaikan level: — dihapus —\n\nDiubah oleh: M. Fenn' },
     ] },
   ];
 }

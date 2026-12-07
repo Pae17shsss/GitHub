@@ -47,6 +47,17 @@ export const ITEMS = {
   gloom_shard:   { name: 'Gloom Shard', slot: 'material', rarity: 1, icon: '🔹', desc: 'Serpihan gelap dari monster Menara. Bahan tempa & enhancement di bengkel Bram.' },
   nira_charm:    { name: "Nira's Thread Charm", slot: 'accessory', rarity: 4, icon: '🧶', stats: { VIT: 6, SEN: 5, INT: 4 }, regen: 2,
                    desc: 'Gelang benang rajutan Nira. "Pulang dengan selamat, Kak." Memulihkan 2 HP/detik.' },
+  // ---- Day 6: Floor 2 (Sunken Catacombs) ----
+  tide_blade:    { name: 'Tidecaller Blade', slot: 'weapon', rarity: 3, icon: '🗡', atk: 44, stats: { AGI: 4, SEN: 4 }, crit: 6, desc: 'Pedang yang selalu basah. Airnya tidak pernah menetes.' },
+  drowned_trident:{ name: 'Drowned Trident', slot: 'weapon', type: 'spear', rarity: 3, icon: '🔱', atk: 46, stats: { STR: 5 }, crit: 5, desc: 'Trisula penjaga makam. Karatnya berwarna hijau laut.' },
+  requiem_staff: { name: 'Requiem Staff', slot: 'weapon', type: 'staff', rarity: 3, icon: '🪄', atk: 40, stats: { INT: 12 }, crit: 4, desc: 'Lonceng kecil di ujungnya berbunyi sendiri saat ada arwah.' },
+  veil_daggers:  { name: 'Veilcut Daggers', slot: 'weapon', type: 'dagger', rarity: 3, icon: '🗡', atk: 40, stats: { AGI: 8 }, crit: 10, desc: 'Bilah tipis setajam renda kerudung.' },
+  bride_sorrow:  { name: "Bride's Sorrow", slot: 'weapon', rarity: 4, icon: '⚔', atk: 66, stats: { AGI: 6, SEN: 10 }, crit: 12, desc: 'Pedang perak sang Pengantin. Bilahnya bergetar saat menangkis.' },
+  bellringer_mail:{ name: 'Bellringer Mail', slot: 'armor', rarity: 3, icon: '🛡', def: 28, stats: { VIT: 7 }, desc: 'Zirah perunggu berukir lonceng. Berdengung pelan.' },
+  mourning_veil: { name: 'Mourning Veil', slot: 'armor', rarity: 4, icon: '🧥', def: 32, stats: { VIT: 6, SEN: 6, INT: 6 }, desc: 'Kerudung duka yang ditenun dari kabut makam.' },
+  pearl_ring:    { name: 'Drowned Pearl Ring', slot: 'accessory', rarity: 3, icon: '💍', stats: { INT: 6, SEN: 4 }, mpRegen: 0.3, desc: 'Mutiara dari dasar makam. Regen MP +30%.' },
+  lantern_drowned:{ name: 'Lantern of the Drowned', slot: 'accessory', rarity: 5, icon: '🏮', stats: { SEN: 8, INT: 8, VIT: 4 }, parryMp: 12, mpRegen: 0.2,
+                   desc: '[Origin] Lentera yang menyala di bawah air. Perfect parry memulihkan 12 MP, regen MP +20%. Seseorang dulu menunggu di sini dengan lentera ini…' },
   potion:        { name: 'Red Potion', slot: 'consumable', rarity: 0, icon: '🧪', heal: 0.4, desc: 'Memulihkan 40% HP.' },
   frag_origin:   { name: 'Fragment of Origin', slot: 'material', rarity: 5, icon: '◆', desc: '[Origin] Kepingan System asli. Diperlukan untuk Skill Fusion.' },
   abyss_crystal: { name: 'Abyss Crystal', slot: 'material', rarity: 3, icon: '💎', desc: 'Kristal mana dari boss Menara.' },
@@ -144,6 +155,53 @@ export const ENEMIES = {
     drops: [['ignar_ember', 0.45], ['azure_fang', 0.35], ['gate_sigil', 1], ['abyss_crystal', 1], ['abyss_crystal', 1], ['potion', 1], ['silver_lance', 0.25], ['grimoire_nine', 0.25], ['twin_nocturne', 0.25]],
   },
 };
+
+// ---- Day 6: Floor 2 — Sunken Catacombs ----
+Object.assign(ENEMIES, {
+  drowned: {
+    name: 'Drowned', level: 13, hp: 260, atk: 24, def: 14, speed: 2.7, radius: 0.55, posture: 90, exp: 90, gold: [14, 26], model: 'drowned',
+    aggro: 16, attacks: [
+      { name: 'claw', windup: 0.7, recover: 0.7, range: 1.7, arc: 1.5, mult: 1, posture: 1, lunge: 2.2 },
+      { name: 'grab', windup: 1.0, recover: 1.1, range: 2.0, arc: 1.0, mult: 1.8, posture: 1.2, red: true, lunge: 4.5, chance: 0.22 },
+    ],
+    drops: [['potion', 0.07], ['mana_potion', 0.07], ['tide_blade', 0.012], ['drowned_trident', 0.012], ['bellringer_mail', 0.01]],
+  },
+  wisp: {
+    name: 'Grave Wisp', level: 12, hp: 120, atk: 20, def: 4, speed: 3.6, radius: 0.45, posture: 40, exp: 70, gold: [10, 20], model: 'wisp',
+    aggro: 20, ranged: { keep: 7 }, attacks: [
+      { name: 'bolt', windup: 0.85, recover: 0.9, range: 11, arc: 0.6, mult: 1, posture: 1, shot: { speed: 9, n: 1 } },
+      { name: 'touch', windup: 0.5, recover: 0.6, range: 1.4, arc: 1.4, mult: 0.8, posture: 1 },
+    ],
+    drops: [['mana_potion', 0.1], ['requiem_staff', 0.015], ['pearl_ring', 0.012]],
+  },
+  ghoul: {
+    name: 'Crypt Ghoul', level: 14, hp: 180, atk: 22, def: 8, speed: 5.8, radius: 0.5, posture: 60, exp: 80, gold: [12, 22], model: 'ghoul',
+    aggro: 20, attacks: [
+      { name: 'claw', windup: 0.45, recover: 0.6, range: 1.6, arc: 1.4, mult: 0.9, posture: 1, lunge: 3.5, combo: 2, comboGap: 0.35 },
+    ],
+    drops: [['potion', 0.06], ['veil_daggers', 0.015]],
+  },
+  bellringer: {
+    name: 'Ossian, the Hollow Bellringer', title: 'MINI BOSS · LANTAI 2', level: 17, hp: 3600, atk: 34, def: 26, speed: 3.2, radius: 1.15, posture: 280, exp: 1200, gold: [300, 380], model: 'bellringer', boss: true,
+    aggro: 30, attacks: [
+      { name: 'slam', windup: 1.0, recover: 0.9, range: 3.4, arc: 1.4, mult: 1.3, posture: 1, lunge: 2 },
+      { name: 'double', windup: 0.7, recover: 0.6, range: 3.2, arc: 1.7, mult: 1.0, posture: 0.8, lunge: 1.6, combo: 3, comboGap: 0.5 },
+      { name: 'toll', windup: 1.3, recover: 1.1, range: 7.5, arc: Math.PI * 2, mult: 1.5, posture: 1, red: true, aoe: true, chance: 0.25 },
+    ],
+    drops: [['bellringer_mail', 0.6], ['abyss_crystal', 1], ['potion', 1], ['mana_potion', 1], ['tide_blade', 0.3], ['drowned_trident', 0.3], ['requiem_staff', 0.3], ['veil_daggers', 0.3]],
+  },
+  bride: {
+    name: 'The Mourning Bride', title: 'GATEKEEPER · LANTAI 2', level: 22, hp: 8000, atk: 44, def: 34, speed: 4.2, radius: 1.0, posture: 420, exp: 3600, gold: [1100, 1300], model: 'bride', boss: true,
+    aggro: 40, attacks: [
+      { name: 'combo', windup: 0.7, recover: 0.7, range: 3.4, arc: 1.8, mult: 1.0, posture: 0.8, lunge: 2.6, combo: 3, comboGap: 0.42 },
+      { name: 'thrust', windup: 0.85, recover: 0.9, range: 8, arc: 0.45, mult: 1.5, posture: 1, red: true, lunge: 11, chance: 0.18 },
+      { name: 'lament', windup: 1.25, recover: 1.0, range: 6.5, arc: Math.PI * 2, mult: 1.6, posture: 1, red: true, aoe: true, chance: 0.18 },
+      { name: 'volley', windup: 0.9, recover: 0.8, range: 14, arc: 1.2, mult: 0.8, posture: 1, shot: { speed: 10, n: 5, spread: 0.9 }, chance: 0.22 },
+    ],
+    phase2: { at: 0.5, speedMul: 1.2, windupMul: 0.82, tideWave: true, summon: 'wisp' },
+    drops: [['bride_sorrow', 0.5], ['mourning_veil', 0.5], ['abyss_crystal', 1], ['abyss_crystal', 1], ['abyss_crystal', 1], ['potion', 1], ['mana_potion', 1], ['pearl_ring', 0.5]],
+  },
+});
 
 export function expToNext(level) { return Math.round(60 * Math.pow(level, 1.55)); }
 

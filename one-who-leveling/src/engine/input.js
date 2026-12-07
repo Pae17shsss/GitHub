@@ -96,6 +96,7 @@ export class Input {
 
   onKey(e, down) {
     if (!this.enabled) return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const k = e.key.toLowerCase();
     const map = { f: 'talk', j: 'attack', k: 'dodge', ' ': 'jump', l: 'parry', u: 'skill0', i: 'skill1', o: 'skill2', p: 'skill3', h: 'potion', m: 'mpot', 1: 'skill0', 2: 'skill1', 3: 'skill2', 4: 'skill3' };
     if (map[k]) {

@@ -14,7 +14,8 @@ import { Cutscene } from './cutscene.js';
 import { NPC } from './npc.js';
 import { buildDorr, buildSeyra, buildBram, buildMira, buildGrell, buildNira } from './models.js';
 import { Town } from './town.js';
-import { introPages, wardenPages, ignarPages, altarPages, ignarDefeatPages, npcTalk, mirrorJobPages, fusionPages, multiJobPages } from './story.js';
+import { Bots } from './bots.js';
+import { introPages, wardenPages, ignarPages, altarPages, ignarDefeatPages, npcTalk, mirrorJobPages, fusionPages, multiJobPages, bellringerPages, bridePages, brideDefeatPages } from './story.js';
 
 const PI = Math.PI;
 const SAVE_KEY = 'owl-save-v1';
@@ -29,8 +30,9 @@ export class Game {
     this.world = new World(this);
     this.player = new Player(this);
     this.town = new Town(this);
+    this.bots = new Bots(this);
     this.ui = new UI(this);
-    this.enemies = []; this.projectiles = []; this.loot = []; this.fireWaves = [];
+    this.enemies = []; this.projectiles = []; this.loot = []; this.fireWaves = []; this.enemyShots = [];
     this.tokens = 0; this.maxTokens = 2;
     this.timeScale = 1; this.slowT = 0; this.stopT = 0;
     this.cam = { yaw: PI, pitch: 0.52, dist: 6.6, target: new THREE.Vector3(), pos: new THREE.Vector3(), shakeA: 0, shakeT: 0, idle: 0 };
@@ -104,10 +106,14 @@ export class Game {
     this.nearNPC = near;
     const show = !!(near || portal);
     if (this.talkBtn && this.talkBtn.classList.contains('hidden') === show) this.talkBtn.classList.toggle('hidden', !show);
-    const label = portal ? 'MASUK' : 'BICARA';
+    const label = portal ? (portal.kind === 'home' ? 'KE KOTA' : portal.kind === 'f2' ? 'TURUN' : 'MASUK') : 'BICARA';
     if (this.talkLabel && this.talkLabel.textContent !== label) this.talkLabel.textContent = label;
     if (this.input.consume('talk') && !P.action) {
-      if (portal) {
+      if (portal && portal.kind === 'f2') {
+        this.ui.dialog([['ORIGIN SYSTEM', `[ TANGGA KE LANTAI 2 ]\nSunken Catacombs · Gatekeeper: The Mourning Bride\nMusuh Lv.12–22. ${this.flags.floor2Cleared ? 'Lantai ini sudah kau taklukkan.' : 'Disarankan Lv.13+.'}`], ['', 'Menuruni tangga…', 'narr']], () => this.enterFloor2());
+      } else if (portal && portal.kind === 'home') {
+        this.goTown(true);
+      } else if (portal) {
         this.ui.dialog([['ORIGIN SYSTEM', `[ TRIAL OF ECHOES ]\nGema para monster Lantai 1 dipanggil kembali, makin kuat tiap gelombang. Setiap 5 gelombang: Fragment of Origin.\nRekor: gelombang ${this.flags.trialBest || 0}.`], ['', 'Masuk ke Trial…', 'narr']], () => this.startTrial());
       } else if (near) {
         P.yaw = Math.atan2(near.pos.x - P.pos.x, near.pos.z - P.pos.z);
@@ -165,11 +171,13 @@ export class Game {
     for (let i = this.enemies.length - 1; i >= 0; i--) if (this.enemies[i].update(dt) === false) this.enemies.splice(i, 1);
     this.updateProjectiles(dt);
     this.updateFireWaves(dt);
+    this.updateEnemyShots(dt);
     this.skillfx.update(dt);
     this.updateLoot(dt);
     this.vfx.update(dt);
     this.world.update(dt, this.player.pos);
     this.updateNPCs(dt);
+    this.bots.update(dt);
     this.updateTargetRing(dt);
     this.director(dt);
     this.updateCamera(real, false);
@@ -381,8 +389,8 @@ export class Game {
     }
     if (i) { sfx.hit(true, true); this.hitStop(0.08); this.shake(0.3, 0.2); this.flash(0.2, '#dff4ff'); }
   }
-  spawnFireWave(pos, maxR, dur, owner) {
-    const fx = this.vfx.fireWave(pos, maxR, dur);
+  spawnFireWave(pos, maxR, dur, owner, style) {
+    const fx = this.vfx.fireWave(pos, maxR, dur, style);
     this.fireWaves.push({ fx, owner, hit: false, center: pos });
   }
   updateFireWaves() {
@@ -441,7 +449,7 @@ export class Game {
     // echoes scale with their level so the Trial keeps leveling Viar toward the late skills
     const exp = e.echo ? Math.round(expToNext(e.level) * (e.boss ? 0.45 : D.exp / 560)) : Math.round(D.exp * expMul);
     this.ui.damageNumber(e.pos, 2.6 * e.rig.root.scale.y, `+${exp} EXP`, 'exp');
-    P.gainExp(exp);
+    P.gainExp(Math.round(exp * this.bots.expMul()));
     // gold coins
     const gold = Math.round(rand(D.gold[0], D.gold[1]));
     const coins = Math.min(e.boss ? 14 : 3, Math.ceil(gold / 4));
@@ -492,12 +500,12 @@ export class Game {
   /** after the floor is cleared every gate stays open so Viar can walk back out */
   canGoTown() {
     const P = this.player;
-    if (this.trial || P.dead || this.bossTarget || ['hall', 'pit', 'arena'].includes(this.stage)) return false;
+    if (this.trial || P.dead || this.bossTarget || ['hall', 'pit', 'arena', 'f2nave', 'f2crypt', 'f2altar'].includes(this.stage)) return false;
     return !this.enemies.some((e) => !e.dead && e.pos.distanceTo(P.pos) < 12);
   }
-  goTown() {
+  goTown(force) {
     const P = this.player;
-    if (!this.canGoTown()) { sfx.denied(); this.ui.system('Tidak bisa kembali ke kota di tengah pertarungan.', 'warn', 1800); return; }
+    if (!force && !this.canGoTown()) { sfx.denied(); this.ui.system('Tidak bisa kembali ke kota di tengah pertarungan.', 'warn', 1800); return; }
     P.action = null; P.vy = 0; P.pos.set(0, 0, -6); P.yaw = P.targetYaw = PI; P.grounded = true;
     this.cam.yaw = 0; this.checkpoint.set(0, 0, -6);
     this.flash(0.7, '#dff4ff'); sfx.origin();
@@ -596,6 +604,7 @@ export class Game {
   }
   onLevelUp(lv) {
     sfx.levelUp();
+    this.bots?.event('level', lv);
     this.ui.banner('LEVEL UP!', `Lv. ${lv}  ·  +5 Stat Point`, 'gold', 2000);
     const p = this.player.pos;
     this.vfx.pillar(p, 0xffd84a, { radius: 1.1, height: 12, dur: 1.1 });
@@ -628,7 +637,10 @@ export class Game {
     this.tokens = 0; this.fireWaves.length = 0;
     this.skillfx.clear(); this.setZenith(false);
     if (this.stage === 'trial') { P.revive(this.checkpoint); this.endTrial(false); return; }
-    if (this.stage === 'hall' && this.waves) { this.waves.queue.unshift(...alive.map((e) => e.type)); this.waves.spawnT = 2.5; }
+    if ((this.stage === 'hall' || this.stage === 'f2nave') && this.waves) { this.waves.queue.unshift(...alive.map((e) => e.type)); this.waves.spawnT = 2.5; }
+    if (this.stage === 'f2crypt') { this.stage = 'f2naveClear'; this.world.setGate('f2CryptEntry', true); this.bossTarget = null; }
+    if (this.stage === 'f2altar') { this.stage = 'f2cryptClear'; this.world.setGate('f2AltarEntry', true); this.bossTarget = null; }
+    this.clearEnemyShots();
     if (this.stage === 'pit') { this.stage = 'hallClear'; this.world.setGate('pitEntry', true); this.bossTarget = null; }
     if (this.stage === 'arena') { this.stage = 'pitClear'; this.world.setGate('arenaEntry', true); this.bossTarget = null; }
     P.revive(this.checkpoint);
@@ -684,7 +696,7 @@ export class Game {
   }
   pickup(L) {
     const P = this.player;
-    if (L.kind === 'gold') { P.stats.gold += L.amount; sfx.coin(); this.ui.damageNumber(P.pos, 2, `+${L.amount} G`, 'gold'); return; }
+    if (L.kind === 'gold') { const amt = Math.round(L.amount * this.bots.goldMul()); P.stats.gold += amt; sfx.coin(); this.ui.damageNumber(P.pos, 2, `+${amt} G`, 'gold'); return; }
     this.addItem(L.id);
   }
   addItem(id, silent) {
@@ -716,11 +728,20 @@ export class Game {
     else if (s === 'pitClear') this.ui.setQuest(main, [{ text: 'Chain Warden dikalahkan', done: true }, { text: 'Hadapi Gatekeeper' }]);
     else if (s === 'arena') this.ui.setQuest(main, [{ text: 'Kalahkan Ignar, the First Gatekeeper' }]);
     else if (s === 'cleared') this.ui.setQuest(main, [{ text: 'Lantai 1 selesai!', done: true }, { text: 'Portal <b>Trial of Echoes</b> terbuka' }]);
+    else if (s === 'f2entry') this.ui.setQuest('[ LANTAI 2 ] Sunken Catacombs', [{ text: 'Masuki Aula Tenggelam (utara)' }]);
+    else if (s === 'f2nave') this.ui.setQuest('[ LANTAI 2 ] Sunken Catacombs', [{ text: `Bersihkan Aula Tenggelam · Wave ${w.idx + 1}/${w.list.length}` }, { text: `Sisa monster: ${w.queue.length + this.enemies.filter((e) => !e.dead && !e.boss).length}` }]);
+    else if (s === 'f2naveClear') this.ui.setQuest('[ LANTAI 2 ] Sunken Catacombs', [{ text: 'Aula Tenggelam dibersihkan', done: true }, { text: 'Masuki Kripta (utara)' }]);
+    else if (s === 'f2crypt') this.ui.setQuest('[ LANTAI 2 ] Sunken Catacombs', [{ text: 'Kalahkan Ossian, the Hollow Bellringer' }]);
+    else if (s === 'f2cryptClear') this.ui.setQuest('[ LANTAI 2 ] Sunken Catacombs', [{ text: 'Bellringer dikalahkan', done: true }, { text: 'Hadapi Sang Pengantin' }]);
+    else if (s === 'f2altar') this.ui.setQuest('[ LANTAI 2 ] Sunken Catacombs', [{ text: 'Kalahkan The Mourning Bride' }]);
+    else if (s === 'f2cleared') this.ui.setQuest('[ LANTAI 2 ] Sunken Catacombs', [{ text: 'Lantai 2 selesai!', done: true }, { text: 'Lantai 3 masih tersegel' }]);
     else if (s === 'trial') { const T = this.trial; this.ui.setQuest('[ TRIAL OF ECHOES ]', [{ text: `Gelombang ${T.wave}${T.boss ? ' · ECHO BOSS' : ''}` }, { text: `Sisa: ${T.queue.length + this.enemies.filter((e) => !e.dead).length} · Rekor ${this.flags.trialBest || 0}` }]); }
     if (this.flags.floor1Cleared && s !== 'cleared' && s !== 'trial' && (s === 'intro' || s === 'entrance')) this.ui.el.quest.innerHTML += `<div style="color:#9ff0ff">◈ Portal Trial of Echoes ada di halaman menara</div>`;
     if (['intro', 'entrance', 'cleared', 'hallClear', 'pitClear'].includes(s) && this.player.pos.z > -1) this.ui.el.quest.innerHTML += `<div style="color:#ffd8a0">⌂ Kota (selatan): toko · tempa · bounty</div>`;
     if (this.flags.floor1Cleared && !this.player.stats.multiJob) this.ui.el.quest.innerHTML += `<div style="color:#ffd27a">★ Paman Dorr ingin bicara (halaman menara)</div>`;
     if (this.player.stats.job === 'Swordsman' && (this.flags.mirrorStage || 0) > 0) this.ui.el.quest.innerHTML += `<div style="color:#e8f6ff">✧ [Hidden] Cermin ${this.flags.mirrorStage}/3 · Parry beruntun ${this.mirrorStreak}/30</div>`;
+    if (s.startsWith('f2') && this.flags.bellHint && !this.flags.ossuary) this.ui.el.quest.innerHTML += `<div style="color:#9ffff0">✦ [Hidden] Tiga lonceng di Aula Tenggelam…</div>`;
+    if (this.flags.floor1Cleared && !s.startsWith('f2') && s !== 'trial' && !this.flags.floor2Cleared) this.ui.el.quest.innerHTML += `<div style="color:#5fffe0">▼ Tangga Lantai 2: portal hijau di halaman menara</div>`;
     if (this.flags.hiddenHint && !this.flags.secretOpen) this.ui.el.quest.innerHTML += `<div style="color:#e2ccff">✦ [Hidden] Dinding barat bereaksi…</div>`;
   }
   director(dt) {
@@ -742,10 +763,11 @@ export class Game {
       this.loadWave();
       this.updateQuest();
     }
-    if (this.stage === 'hall') this.runWaves(dt);
+    if (this.stage === 'hall' || this.stage === 'f2nave') this.runWaves(dt);
+    this.directorF2(dt);
     if (this.stage === 'trial') this.runTrial(dt);
     // hidden hint when near the cracked wall
-    if (!this.flags.hiddenHint && W.breakables.length && P.pos.distanceTo(W.breakables[0].pos) < 9 && this.stage !== 'intro') {
+    if (!this.flags.hiddenHint && W.breakables.some((b) => b.name === 'secretWall' && P.pos.distanceTo(b.pos) < 9) && this.stage !== 'intro') {
       this.flags.hiddenHint = true;
       this.ui.system('[ Mata Origin ] Anomali terdeteksi di dinding ini.<br><small>Orang lain tidak bisa melihat retakan ungu itu.</small>', 'origin', 4200);
       this.updateQuest();
@@ -796,7 +818,7 @@ export class Game {
     w.spawnT -= dt;
     if (w.queue.length && w.spawnT <= 0 && alive.length < 11) {
       const type = w.queue.shift();
-      const pos = this.world.randomIn('hall', 3, P.pos, 7);
+      const pos = this.world.randomIn(w.room || 'hall', 3, P.pos, 7);
       this.enemies.push(new Enemy(this, type, pos, { alerted: true }));
       w.spawnT = 0.3;
       this.updateQuest();
@@ -805,7 +827,8 @@ export class Game {
       w.gap += dt;
       if (w.gap > 1.8) {
         w.gap = 0; w.idx++;
-        if (w.idx >= w.list.length) {
+        if (w.idx >= w.list.length && w.onDone) { this.waves = null; this.maxTokens = 2; w.onDone(); }
+        else if (w.idx >= w.list.length) {
           this.stage = 'hallClear'; this.waves = null; this.maxTokens = 2;
           this.world.setGate('hallExit', true);
           setMusicMode('explore');
@@ -847,7 +870,25 @@ export class Game {
     this.slowMo(0.2, 1.4); this.flash(0.6, '#ffffff'); this.shake(0.6, 0.8);
     this.vfx.pillar(b.pos, b.type === 'ignar' ? 0xff5a2a : 0xffa024, { radius: 2.4, height: 20, dur: 1.6 });
     setMusicMode('explore');
-    if (b.type === 'warden') {
+    if (b.type === 'bellringer') {
+      this.stage = 'f2cryptClear'; this.flags.f2 = 'cryptClear';
+      this.world.setGate('f2CryptEntry', true); this.world.setGate('f2CryptExit', true);
+      this.ui.banner('MINI BOSS DIKALAHKAN', 'Ossian, the Hollow Bellringer', 'gold', 2600);
+      this.checkpoint.set(0, 0, 298); this.save();
+    } else if (b.type === 'bride') {
+      this.stage = 'f2cleared'; this.flags.f2 = 'cleared';
+      for (const k of ['f2NaveExit', 'f2CryptEntry', 'f2CryptExit', 'f2AltarEntry']) this.world.setGate(k, true);
+      this.ui.banner('FLOOR 2 CLEARED', 'Sang Pengantin akhirnya beristirahat', 'gold', 3200);
+      this.world.f2Door.material.color.setRGB(0.4, 2.6, 2.4);
+      const firstClear = !this.flags.floor2Cleared; this.flags.floor2Cleared = true;
+      const where = b.pos.clone().setY(0);
+      this.bots?.event('bride', this);
+      setTimeout(() => this.cutscene.play(brideDefeatPages(this, where), () => {
+        if (firstClear) { this.addItem('frag_origin'); this.player.stats.title = this.player.stats.title === 'Harapan Keluarga Viar' ? this.player.stats.title : 'Pemecah Kerudung'; }
+        this.makePortal(-4.5, 344, 'home');
+        this.showResults('SUNKEN CATACOMBS', 'Chapter 2 selesai. Lantai 3 (Ashen Forest) masih tersegel… untuk sekarang.');
+      }), 1800);
+    } else if (b.type === 'warden') {
       this.stage = 'pitClear';
       this.world.setGate('pitEntry', true); this.world.setGate('pitExit', true);
       this.ui.banner('MINI BOSS DIKALAHKAN', 'Gorrath, the Chain Warden', 'gold', 2600);
@@ -856,6 +897,7 @@ export class Game {
     } else if (b.type === 'ignar') {
       this.stage = 'cleared';
       this.openAllGates();
+      this.bots?.event('ignar', this);
       this.ui.banner('FLOOR 1 CLEARED', 'Gerbang Pertama telah terbuka', 'gold', 3200);
       this.world.bossDoor.seam.material = glow(0x57c7ff, 3);
       this.flags.floor1Cleared = true;
@@ -863,13 +905,14 @@ export class Game {
       const firstClear = !this.flags.ignarFrag; this.flags.ignarFrag = true;
       setTimeout(() => this.cutscene.play(ignarDefeatPages(this, where), () => {
         if (firstClear) { this.addItem('frag_origin'); this.flags.originSeen = true; }
-        this.makePortal(0, 124); this.makePortal(4.5, 4.5);
+        this.makePortal(0, 124); this.makePortal(4.5, 4.5); this.makePortal(-4.5, 4.5, 'f2'); this.makePortal(0, 146, 'f2');
+        setTimeout(() => this.ui.system('[ SYSTEM ] Tangga ke <b>Lantai 2</b> terbuka (portal hijau di arena & halaman menara).', '', 4200), 600);
         this.showResults();
       }), 1800);
     }
     this.updateQuest();
   }
-  showResults() {
+  showResults(floorName = 'HALL OF GLOOM', note) {
     const s = this.stats;
     const score = (s.perfectParries * 3) + (s.maxCombo) - (s.damageTaken / 40) - s.deaths * 20 + Math.max(0, 900 - s.time) / 10;
     const rank = score > 140 ? 'S' : score > 90 ? 'A' : score > 45 ? 'B' : 'C';
@@ -878,7 +921,7 @@ export class Game {
     this.save();
     this.ui.results(`<div class="results">
       <div class="rank">${rank}</div>
-      <div class="big">HALL OF GLOOM</div>
+      <div class="big">${floorName}</div>
       <table>
         <tr><td>Waktu</td><td>${mm}:${ss}</td></tr>
         <tr><td>Monster dikalahkan</td><td>${s.kills}</td></tr>
@@ -888,7 +931,7 @@ export class Game {
         <tr><td>Mati</td><td>${s.deaths}</td></tr>
         <tr><td>Level akhir</td><td>${this.player.stats.level}</td></tr>
       </table>
-      <div class="st-note">Chapter 1 selesai. Portal <b>Trial of Echoes</b> terbuka: naikkan level, mastery skill & kumpulkan Fragment of Origin untuk <b>Skill Fusion</b>.</div>
+      <div class="st-note">${note || 'Chapter 1 selesai. Portal <b>Trial of Echoes</b> terbuka. Tangga ke <b>Lantai 2</b> juga terbuka!'}</div>
       <button class="sys-btn" data-do="trial">TRIAL OF ECHOES</button>
       <button class="sys-btn ghost" data-do="town">⌂ KE KOTA</button>
       <button class="sys-btn ghost" data-do="continue">JELAJAH</button>
@@ -896,13 +939,138 @@ export class Game {
     </div>`);
   }
 
+  // ---------------- Day 6: Floor 2 — Sunken Catacombs ----------------
+  enterFloor2() {
+    const P = this.player, W = this.world;
+    if (this.trial || P.dead) return;
+    for (const e of this.enemies) if (!e.dead) { e.releaseToken(); e.remove(); }
+    this.enemies = []; this.tokens = 0; this.fireWaves.length = 0; this.bossTarget = null; this.waves = null; this.clearEnemyShots();
+    P.action = null; P.vy = 0; P.pos.set(0, 0, 207.5); P.yaw = P.targetYaw = 0; P.grounded = true;
+    this.cam.yaw = PI; this.checkpoint.set(0, 0, 207.5);
+    const f = this.flags.f2;
+    this.stage = f === 'cleared' ? 'f2cleared' : f === 'cryptClear' ? 'f2cryptClear' : f === 'naveClear' ? 'f2naveClear' : 'f2entry';
+    const open = { f2NaveExit: !!f, f2CryptEntry: true, f2CryptExit: f === 'cryptClear' || f === 'cleared', f2AltarEntry: true };
+    for (const k in open) { const G = W.gates[k]; G.open = open[k]; G.rect.on = !open[k]; G.g.position.y = open[k] ? 4.4 : 0; }
+    if (this.flags.ossuary) W.openOssuary(true);
+    if (!this.portals.some((p) => p.kind === 'home' && p.pos.z < 220)) this.makePortal(-6, 209, 'home');
+    if (this.flags.floor2Cleared) this.makePortal(-4.5, 344, 'home');
+    this.flash(0.8, '#bffff4'); sfx.gate(); setMusicMode('explore');
+    this.ui.banner('LANTAI 2', 'SUNKEN CATACOMBS', '', 2400);
+    if (!this.flags.f2Seen) {
+      this.flags.f2Seen = true;
+      setTimeout(() => this.ui.dialog([
+        ['', 'Tangga batu itu berakhir di air setinggi mata kaki. Dingin, dan berbau garam, padahal laut ratusan kilometer jauhnya.', 'narr'],
+        ['Mah Mate Viar', 'Lantai dua… Di sini dulu Ayah sempat lewat juga, kan?'],
+        ['ORIGIN SYSTEM', '[ LANTAI 2 · SUNKEN CATACOMBS ]\nMusuh baru: Drowned (cengkeraman MERAH), Crypt Ghoul (cepat), Grave Wisp (menembak dari jauh: tembakannya bisa di-PARRY).'],
+      ]), 900);
+    }
+    this.updateQuest(); this.save();
+  }
+  directorF2(dt) {
+    const P = this.player, W = this.world;
+    if (this.stage === 'f2entry' && P.pos.z > 230) {
+      this.stage = 'f2nave'; this.checkpoint.set(0, 0, 229);
+      this.ui.banner('AULA TENGGELAM', 'Bersihkan aula', '', 2000); setMusicMode('combat'); this.maxTokens = 3;
+      this.waves = { idx: 0, spawnT: 1.2, gap: 0, room: 'f2nave', list: [
+        [['drowned', 4], ['ghoul', 3]],
+        [['drowned', 4], ['wisp', 3], ['ghoul', 3]],
+        [['drowned', 5], ['wisp', 4], ['ghoul', 4]],
+      ], queue: [], onDone: () => {
+        this.stage = 'f2naveClear'; this.flags.f2 = this.flags.f2 || 'naveClear';
+        W.setGate('f2NaveExit', true); setMusicMode('explore');
+        this.ui.banner('CLEAR', 'Aula Tenggelam', 'gold', 2000); this.ui.system('Gerbang utara terbuka.', '', 2600);
+        this.checkpoint.set(0, 0, 262); this.save();
+      } };
+      this.loadWave(); this.updateQuest();
+    }
+    if (this.stage === 'f2naveClear' && P.pos.z > 281) {
+      this.stage = 'f2crypt'; this.checkpoint.set(0, 0, 274); W.setGate('f2CryptEntry', false);
+      const first = !this.flags.bellringerMet; this.flags.bellringerMet = true;
+      const b = new Enemy(this, 'bellringer', new THREE.Vector3(0, 0, 293), { alerted: true, yaw: PI, instant: true });
+      this.enemies.push(b); this.bossTarget = b;
+      const go = () => { sfx.roar(); this.shake(0.5, 1); setMusicMode('boss'); this.ui.banner('OSSIAN', `${b.D.title} · Lv.${b.level}`, 'red', 2400); this.updateQuest(); };
+      if (first) this.cutscene.play(bellringerPages(this, b), go); else go();
+    }
+    if (this.stage === 'f2cryptClear' && P.pos.z > 317) {
+      this.stage = 'f2altar'; this.checkpoint.set(0, 0, 309); W.setGate('f2AltarEntry', false);
+      const first = !this.flags.brideMet; this.flags.brideMet = true;
+      const b = new Enemy(this, 'bride', new THREE.Vector3(0, 0, 340), { alerted: true, yaw: PI, instant: true });
+      this.enemies.push(b); this.bossTarget = b;
+      const go = () => { sfx.roar(); this.shake(0.7, 1.4); setMusicMode('boss'); this.ui.banner('THE MOURNING BRIDE', `${b.D.title} · Lv.${b.level}`, 'red', 2600); this.updateQuest(); };
+      if (first) this.cutscene.play(bridePages(this, b), go); else go();
+    }
+    // Origin eye: the bells
+    if (!this.flags.bellHint && !this.flags.ossuary && W.bells?.some((B) => P.pos.distanceTo(B.pos) < 5.5)) {
+      this.flags.bellHint = true;
+      this.ui.system('[ Mata Origin ] Tiga lonceng, satu nada yang hilang.<br><small>Bunyikan ketiganya dalam satu tarikan napas (serang loncengnya).</small>', 'origin', 4600);
+    }
+    // the lantern altar (hidden piece)
+    if (this.flags.ossuary && !this.flags.lanternTaken && Math.hypot(P.pos.x - 30, P.pos.z - 246) < 3.2 && !this.ui.dialogQueue) {
+      this.flags.lanternTaken = true;
+      this.ui.dialog([
+        ['', 'Di tengah osuarium, sebuah lentera menyala di bawah lapisan air tipis. Apinya tidak padam.', 'narr'],
+        ['???', '…Kau bukan dia. Tapi matamu… biru yang sama.'],
+        ['', 'Suara perempuan. Lembut, jauh, seperti dari dasar sumur.', 'narr'],
+        ['???', 'Kalau kau bertemu dengannya di puncak… katakan aku masih menunggu. Bawa lentera ini.'],
+        ['ORIGIN SYSTEM', '[ HIDDEN PIECE ]\nLantern of the Drowned [Origin] didapat.\nFragment of Origin ×1.'],
+      ], () => {
+        this.addItem('lantern_drowned'); this.addItem('frag_origin');
+        this.vfx.pillar(new THREE.Vector3(30, 0, 246), 0x5fffe0, { radius: 1.6, height: 14, dur: 1.4 });
+        this.save();
+      });
+    }
+  }
+  onBellRung(lit, n) {
+    if (lit < n) this.ui.system(`Lonceng berdentang… <b>${lit}/${n}</b>`, '', 1400);
+  }
+  onOssuaryOpen() {
+    this.flags.ossuary = true;
+    this.ui.banner('HIDDEN PIECE', 'Jeruji timur terbuka: Osuarium Tersembunyi', '', 3000);
+    this.ui.system('[ HIDDEN PIECE DITEMUKAN ]<br>Ruang tersembunyi: <b class="r-origin">Osuarium</b>', 'origin', 4200);
+    this.save();
+  }
+  summonAdds(boss, type, n) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * PI * 2, p = new THREE.Vector3(boss.pos.x + Math.cos(a) * 5, 0, boss.pos.z + Math.sin(a) * 5);
+      if (!this.world.walkable(p.x, p.z, 0.6)) continue;
+      const e = new Enemy(this, type, p, { alerted: true, level: Math.max(ENEMIES[type].level, boss.level - 6) }); if (boss.echo) e.echo = true;
+      this.enemies.push(e);
+    }
+    this.ui.system('Sang Pengantin memanggil arwah-arwah tamu undangannya…', 'warn', 2200);
+  }
+  // enemy projectiles (wisp bolts, bride volleys): parryable unless red
+  spawnEnemyShot(e, a, yaw) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), glow(e.type === 'bride' ? 0xd0b8ff : 0x5fffe0, 2.4));
+    const pos = new THREE.Vector3(e.pos.x + Math.sin(yaw) * 0.8, e.type === 'wisp' ? e.pos.y + 1.25 : 1.4, e.pos.z + Math.cos(yaw) * 0.8);
+    m.position.copy(pos); this.scene.add(m);
+    this.enemyShots.push({ m, pos, dir: new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), speed: a.shot.speed, t: 0, life: 2.4, owner: e, a });
+  }
+  updateEnemyShots(dt) {
+    const P = this.player;
+    for (let i = this.enemyShots.length - 1; i >= 0; i--) {
+      const s = this.enemyShots[i]; s.t += dt;
+      s.pos.addScaledVector(s.dir, s.speed * dt); s.pos.y += (1.1 - s.pos.y) * Math.min(1, dt * 3);
+      s.m.position.copy(s.pos); s.m.scale.setScalar(1 + Math.sin(s.t * 30) * 0.12);
+      if (Math.random() < 0.7) this.vfx.embers(s.pos, s.owner.type === 'bride' ? 0xd0b8ff : 0x5fffe0, 1, 0.15, 0.3, 0.2, 0.2);
+      let end = s.t > s.life || !this.world.walkable(s.pos.x, s.pos.z, 0.1);
+      if (!end && !P.dead && Math.hypot(P.pos.x - s.pos.x, P.pos.z - s.pos.z) < 0.55 + P.radius && P.pos.y < 1.7) {
+        const e = s.owner, lvF = Math.min(1.35, Math.max(0.75, 1 + (e.level - P.stats.level) * 0.04));
+        P.receive(e, s.a, e.atk * s.a.mult * lvF * (100 / (100 + P.def)));
+        end = true;
+      }
+      if (end) { this.vfx.burst(s.pos, 0x9ffff0, 8, 3, 0.3, 0.25, 4); this.scene.remove(s.m); s.m.geometry.dispose(); this.enemyShots.splice(i, 1); }
+    }
+  }
+  clearEnemyShots() { for (const s of this.enemyShots) { this.scene.remove(s.m); s.m.geometry.dispose(); } this.enemyShots.length = 0; }
+
   // ---------------- Trial of Echoes (endless post-clear arena) ----------------
-  makePortal(x, z) {
+  makePortal(x, z, kind = 'trial') {
     if (this.portals.some((p) => Math.hypot(p.pos.x - x, p.pos.z - z) < 1)) return;
+    const C = { trial: [0x9ff0ff, 0xc4a8ff, 0x5fd8ff], f2: [0x5fffe0, 0x2a8a8a, 0x3affd0], home: [0xffd27a, 0xffb46a, 0xffc070] }[kind];
     const g = new THREE.Group();
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.09, 8, 40), glow(0x9ff0ff, 2.4));
-    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.04, 6, 40), glow(0xc4a8ff, 2.2));
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40), new THREE.MeshBasicMaterial({ color: 0x5fd8ff, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.09, 8, 40), glow(C[0], 2.4));
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.04, 6, 40), glow(C[1], 2.2));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 40), new THREE.MeshBasicMaterial({ color: C[2], transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.18, 24), toon(0x1c2436));
     for (const m of [ring, ring2, disc]) m.position.y = 1.55;
     base.position.y = 0.09;
@@ -914,13 +1082,14 @@ export class Game {
       p.t += dt; ring.rotation.z += dt * 0.8; ring2.rotation.z -= dt * 1.3;
       g.rotation.y = Math.atan2(P.pos.x - x, P.pos.z - z);
       disc.material.opacity = 0.26 + Math.sin(p.t * 3) * 0.08;
-      if (Math.random() < dt * 8) this.vfx.embers(pos.clone().setY(0.4), 0x9ff0ff, 1, 1.1, 1.4, 0.16, 1.2);
-    } };
+      if (Math.random() < dt * 8) this.vfx.embers(pos.clone().setY(0.4), C[0], 1, 1.1, 1.4, 0.16, 1.2);
+    }, kind };
     this.portals.push(p);
   }
   startTrial() {
     const P = this.player;
     if (this.trial || P.dead) return;
+    this.clearEnemyShots();
     if (this.enemies.some((e) => !e.dead && e.boss)) { this.ui.system('Selesaikan pertarungan ini dulu.', 'warn', 1600); return; }
     for (const e of this.enemies) if (!e.dead) { e.releaseToken(); e.remove(); }
     this.enemies = []; this.tokens = 0; this.fireWaves.length = 0; this.bossTarget = null;
@@ -945,9 +1114,10 @@ export class Game {
     const lv = Math.max(1, L - 1 + Math.floor(T.wave / 3));
     T.lv = lv;
     T.queue = [];
-    if (T.boss) { const bt = T.wave % 10 === 0 ? 'ignar' : 'warden'; T.queue.push({ type: bt, lv: Math.max(lv + 2, ENEMIES[bt].level - 2) }); }
+    if (T.boss) { const f2 = this.flags.floor2Cleared && T.wave >= 15; const bt = T.wave % 10 === 0 ? (f2 ? 'bride' : 'ignar') : (f2 ? 'bellringer' : 'warden'); T.queue.push({ type: bt, lv: Math.max(lv + 2, ENEMIES[bt].level - 2) }); }
     const n = T.boss ? 3 + Math.floor(T.wave / 5) : Math.min(16, 6 + T.wave * 2);
-    const pool = T.wave < 2 ? ['gloomling'] : T.wave < 4 ? ['gloomling', 'gloomling', 'grunt', 'hound'] : ['gloomling', 'grunt', 'grunt', 'hound', 'hound'];
+    let pool = T.wave < 2 ? ['gloomling'] : T.wave < 4 ? ['gloomling', 'gloomling', 'grunt', 'hound'] : ['gloomling', 'grunt', 'grunt', 'hound', 'hound'];
+    if (T.wave >= 8 && this.flags.f2Seen) pool = pool.concat(['drowned', 'ghoul', 'wisp']);
     for (let i = 0; i < n; i++) T.queue.push({ type: pool[Math.floor(Math.random() * pool.length)], lv });
     T.spawnT = 1.4;
     this.ui.system(`Gelombang <b>${T.wave}</b> · Gema Lv.${lv}${T.boss ? ' · <b style="color:#ff8a8a">ECHO BOSS</b>' : ''}`, 'warn', 2400);
@@ -960,6 +1130,7 @@ export class Game {
     if (T.queue.length && T.spawnT <= 0 && alive.length < 10) {
       const q = T.queue.shift(), D = ENEMIES[q.type];
       const pos = D.boss ? new THREE.Vector3(0, 0, 140) : this.world.randomIn('arena', 3, P.pos, 6);
+      if (D.boss) this.clearEnemyShots();
       const e = new Enemy(this, q.type, pos, { alerted: true, level: q.lv, instant: D.boss, yaw: D.boss ? PI : undefined });
       e.echo = true; e.name = 'Echo of ' + D.name.split(',')[0];
       this.enemies.push(e);
@@ -975,7 +1146,7 @@ export class Game {
       T.gap += dt;
       if (T.gap > 1.6) {
         T.gap = 0;
-        this.flags.trialBest = Math.max(this.flags.trialBest || 0, T.wave);
+        if (T.wave > (this.flags.trialBest || 0)) { this.flags.trialBest = T.wave; this.bots.event('trial', T.wave); }
         this.town.event('trial', T.wave);
         const gold = 40 + T.wave * 25; P.stats.gold += gold;
         this.ui.damageNumber(P.pos, 2.2, `+${gold} G`, 'gold');
@@ -1028,7 +1199,7 @@ export class Game {
   // ---------------- save / load ----------------
   save() {
     const P = this.player;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, stats: P.stats, inv: P.inv, equip: P.equip, flags: { originSeen: !!this.flags.originSeen, bladeReader: !!this.flags.bladeReader, floor1Cleared: !!this.flags.floor1Cleared, ignarFrag: !!this.flags.ignarFrag, trialBest: this.flags.trialBest || 0, mirrorStage: this.flags.mirrorStage || 0, moonfall: !!this.flags.moonfall }, town: this.town.serialize() })); } catch (_) {}
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, stats: P.stats, inv: P.inv, equip: P.equip, flags: { originSeen: !!this.flags.originSeen, bladeReader: !!this.flags.bladeReader, floor1Cleared: !!this.flags.floor1Cleared, ignarFrag: !!this.flags.ignarFrag, trialBest: this.flags.trialBest || 0, mirrorStage: this.flags.mirrorStage || 0, moonfall: !!this.flags.moonfall, f2: this.flags.f2 || null, floor2Cleared: !!this.flags.floor2Cleared, lanternTaken: !!this.flags.lanternTaken, ossuary: !!this.flags.ossuary, bellringerMet: !!this.flags.bellringerMet, brideMet: !!this.flags.brideMet, f2Seen: !!this.flags.f2Seen }, town: this.town.serialize(), bots: this.bots.serialize() })); } catch (_) {}
   }
   load() {
     try {
@@ -1038,12 +1209,14 @@ export class Game {
       if (!d.stats.slotsBy) P.stats.slotsBy = { sword: Array.isArray(d.stats.slots) ? d.stats.slots : DEFAULT_SLOTS.sword.slice() };
       Object.assign(this.flags, d.flags || {});
       this.town.restore(d.town);
+      this.bots.restore(d.bots);
       for (const n of this.npcs) if (this.town.state.met[n.id]) n.talked = Math.max(1, n.talked);
       P.stats.mastery = P.stats.mastery || {}; P.stats.fused = P.stats.fused || [];
       if (!Array.isArray(P.stats.slots)) P.stats.slots = ['crescent', 'step', 'whirl', 'sky'];
       if (!JOBS[P.stats.job]) P.stats.job = 'Swordsman';
       P.recalc(); P.refreshSkills(); P.hp = P.maxHp; P.mp = P.maxMp;
-      if (this.flags.floor1Cleared) this.makePortal(4.5, 4.5);
+      if (this.flags.floor1Cleared) { this.makePortal(4.5, 4.5); this.makePortal(-4.5, 4.5, 'f2'); this.makePortal(0, 146, 'f2'); }
+      if (this.flags.ossuary) this.world.openOssuary(true);
     } catch (_) {}
   }
   static hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (_) { return false; } }

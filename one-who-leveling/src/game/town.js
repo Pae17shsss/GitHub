@@ -15,6 +15,8 @@ const RUMORS = [
   { id: 'reader', text: 'Hunter tua bilang: siapa yang menangkis sempurna dua belas kali, dunia akan memberinya gelar. "Pembaca Bilah", katanya.' },
   { id: 'mirror', text: 'Pendekar pedang yang menangkis tiga puluh kali beruntun tanpa sekali pun terluka… pedangnya berubah jadi cermin. Cuma dongeng? Mungkin.' },
   { id: 'moon', text: 'Tombak yang jatuh bersama bulan. Muncul kalau gema Penjaga Gerbang ditumbangkan oleh seorang Lancer di dalam Trial. Aku tak pernah melihatnya sendiri.' },
+  { id: 'bells', text: 'Di Aula Tenggelam Lantai 2 ada tiga lonceng tua. Bunyikan ketiganya cepat-cepat, kata orang, makam para pembawa lentera akan terbuka.', req: 'floor1Cleared' },
+  { id: 'bride', text: 'Pengantin di dasar katakombe itu… dia menunggu tunangannya, Aldren, yang naik bersama party seorang pria bermata biru. Kau tahu siapa? Heh.', req: 'floor1Cleared' },
   { id: 'fusion', text: 'Dua jurus yang dikuasai sampai puncak, ditambah kepingan "Origin"… katanya bisa dilebur jadi satu. Sistem macam apa yang mengizinkan itu?' },
 ];
 const RUMOR_COST = 100;
@@ -36,6 +38,9 @@ const BOUNTIES = [
   { id: 'pp', name: 'Seni Menangkis', ev: 'parry', base: 10, gold: 250, item: 'mana_potion', desc: 'Asosiasi menilai hunter dari tangkisannya. Lakukan Perfect Parry.' },
   { id: 'wd', name: 'Rantai yang Putus', ev: 'kill:warden', base: 1, gold: 500, item: 'abyss_crystal', desc: 'Kalahkan Gorrath, the Chain Warden (atau gemanya).' },
   { id: 'tw', name: 'Gema yang Bergaung', ev: 'trial', base: 5, max: true, gold: 400, item: 'abyss_crystal', desc: 'Capai gelombang Trial of Echoes ini dalam sekali masuk.' },
+  { id: 'ws', name: 'Padamkan Cahaya Liar', ev: 'kill:wisp', base: 8, gold: 380, item: 'mana_potion', req: 'floor1Cleared', desc: 'Wisp Lantai 2 menembak dari jauh. Parry bolanya, kejar, padamkan.' },
+  { id: 'dr', name: 'Yang Tenggelam', ev: 'kill:drowned', base: 10, gold: 400, req: 'floor1Cleared', desc: 'Mayat hidup di Sunken Catacombs. Awas cengkeramannya (MERAH).' },
+  { id: 'bl', name: 'Lonceng Terakhir', ev: 'kill:bellringer', base: 1, gold: 900, item: 'abyss_crystal', req: 'floor1Cleared', desc: 'Kalahkan Ossian, the Hollow Bellringer (atau gemanya).' },
   { id: 'sh', name: 'Pesanan Bram', deliver: 'gloom_shard', base: 10, gold: 300, item: 'potion', desc: 'Bram butuh Gloom Shard untuk latihan menempa. Serahkan.' },
 ];
 const MED_COST = 3000;
@@ -136,7 +141,7 @@ export class Town {
         }).join('');
         body = rows || '<p class="tw-empty">Tidak ada yang bisa dijual. (Item terpasang & item Origin tidak dijual.)</p>';
       }
-      if (t === 'rumor') body = `<p class="tw-note">Grell tahu banyak hal. Satu gosip ${RUMOR_COST} G.</p>` + RUMORS.map((r, i) => {
+      if (t === 'rumor') body = `<p class="tw-note">Grell tahu banyak hal. Satu gosip ${RUMOR_COST} G.</p>` + RUMORS.filter((r) => !r.req || this.game.flags[r.req]).map((r, i) => {
         const has = this.state.rumors.includes(r.id);
         return `<div class="tw-row rumor">${has ? `<div class="tw-t"><small>“${r.text}”</small></div>` : `<div class="tw-t"><b>Gosip #${i + 1}</b><small>???</small></div><button class="sys-btn" data-do="rumor" data-arg="${r.id}">${RUMOR_COST} G</button>`}</div>`;
       }).join('');
@@ -165,7 +170,7 @@ export class Town {
       return `<div class="tw">${tabs('forge', [['enh', 'ENHANCE'], ['craft', 'CRAFT']])}${msg}${mats}<div class="tw-list">${body}</div></div>`;
     }
     if (k === 'quest') {
-      const body = BOUNTIES.map((B) => {
+      const body = BOUNTIES.filter((B) => !B.req || this.game.flags[B.req]).map((B) => {
         const q = this.q(B), T = this.target(B, q), p = Math.min(T, this.progress(B)), done = p >= T;
         const mul = 1 + 0.4 * q.tier, gold = Math.round(B.gold * mul), exp = Math.round(expToNext(P.stats.level) * 0.2);
         const rw = `${gold} G · ${exp} EXP${B.item ? ` · ${ITEMS[B.item].icon}` : ''}`;
@@ -230,7 +235,7 @@ export class Town {
       const ok = Math.random() < this.enhRate(arg);
       const it = ITEMS[arg];
       if (ok) {
-        E[arg] = e + 1; this.state.enhFail[arg] = 0; P.recalc();
+        E[arg] = e + 1; this.state.enhFail[arg] = 0; P.recalc(); g.bots?.event('enhance', e + 1);
         sfx.pickup(Math.min(5, 2 + Math.floor(e / 3))); g.shake(0.15, 0.2);
         this.msg = `<span class="good">BERHASIL!</span> ${it.icon} ${it.name} <span class="enh">+${e + 1}</span>`;
         if (e + 1 === 10) g.ui.system(`<b>${it.name} +10</b>! Bram menangis terharu.`, 'origin', 3200);
