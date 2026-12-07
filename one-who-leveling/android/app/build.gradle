@@ -39,7 +39,7 @@ android {
     sourceSets { main { assets.srcDirs = ['build/webassets'] } }
 }
 
-tasks.register('copyWeb', Copy) {
+tasks.register('copyWeb', Sync) {
     from('../../dist')
     into('build/webassets/www')
 }
